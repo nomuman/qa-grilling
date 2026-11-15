@@ -1,174 +1,77 @@
 # qa-grilling
 
-[English](README.md)
+[English](README.en.md)
 
-`qa-grilling` は、仕様や設計を実装前にレビューする、明示呼び出し専用のAgent Skillです。
+実装前の仕様や設計をレビューするAIエージェント向けスキルです。設計が失敗する状況を洗い出し、人の判断が必要な仕様を確認して、受け入れ条件やテスト項目にまとめます。
 
-設計の壊れ方をモデル化し、重要なリスクを優先し、人の判断が必要な仕様だけを確認します。結果は、仕様変更、受け入れ条件、テスト義務、可観測性要件、残余リスクへ落とし込みます。
+## 何をするスキルか
 
-> この設計は、どう壊れるか？
+仕様書、ユーザーフロー、API、データモデル、移行計画などを対象に、利用者・状態・データ・外部への影響を整理します。見つけた問題は、欠陥、曖昧な仕様、足りないルール、検証項目、運用上の課題などに分け、影響に応じて優先度を付けます。
+
+出力には仕様の修正案、受け入れ条件、テスト項目、監視・調査に必要な情報、残るリスクが含まれます。レビューで作ったテスト項目を、自動で実装・実行するツールではありません。
 
 ## インストール
 
-変化し続ける `main` ではなく、公開済みバージョンをインストールします。
+Codexでは、リポジトリ一式をスキルのディレクトリへ配置します。次の例は新規導入用です。同じ名前のスキルがある場合は、既存の内容を確認してから更新してください。
 
-### Codex
-
-```bash
-mkdir -p ~/.agents/skills
+```sh
 git clone https://github.com/nomuman/qa-grilling ~/.agents/skills/qa-grilling
 git -C ~/.agents/skills/qa-grilling checkout <version>
 ```
 
-`<version>` は、`v1.0.0` など公開済みtagへ置き換えてください。
+`<version>` は [公開済みリリース](https://github.com/nomuman/qa-grilling/releases) のタグに置き換えます。更新する際も、[CHANGELOG.md](CHANGELOG.md) と差分を確認して使うバージョンを選びます。
 
-Codexは `~/.agents/skills` にある個人Skillを検出します。
+Claude Codeでは `~/.claude/skills/qa-grilling/`、プロジェクト内だけで使う場合は `.agents/skills/qa-grilling/` または `.claude/skills/qa-grilling/` に配置します。補助資料があるため、`SKILL.md` だけでなくリポジトリ一式を配置してください。
 
-明示的に呼び出します。
+## 呼び出し方
 
-```text
-$qa-grilling この機能を実装前にレビューして
-```
-
-### Claude Code
-
-```bash
-mkdir -p ~/.claude/skills
-git clone https://github.com/nomuman/qa-grilling ~/.claude/skills/qa-grilling
-git -C ~/.claude/skills/qa-grilling checkout <version>
-```
-
-明示的に呼び出します。
+Codexでは次のように明示して呼び出します。
 
 ```text
-/qa-grilling この機能を実装前にレビューして
+$qa-grilling この仕様を実装前にレビューして。
+standard、one-shotで、データ消失と再試行を重点的に確認して。
 ```
 
-### プロジェクト限定のインストール
+Claude Codeでは `/qa-grilling` を使います。通常の会話やレビュー依頼で自動起動しないよう、スキルとCodex向け設定に明示呼び出しの指定があります。
 
-個人用の場所ではなく、次のどちらかへ配置します。
+`SKILL.md` には `disable-model-invocation: true`、`agents/openai.yaml` には `allow_implicit_invocation: false` を設定しています。
 
-```text
-<project>/.agents/skills/qa-grilling/   # Codex
-<project>/.claude/skills/qa-grilling/   # Claude Code
-```
+| 設定 | 選択肢 |
+|---|---|
+| 深さ | `quick`：重要なリスクを絞る、`standard`：基本の分析、`deep`：状態・データ・失敗の連鎖まで詳しく分析 |
+| 対話 | `interactive`：未解決の高リスクな判断を1ターンに1件確認、`one-shot`：質問せず仮定と残るリスクを記録して完了 |
 
-リポジトリ全体を一緒に配置してください。`SKILL.md` は、レビューに必要な補助ファイルだけを段階的に読み込みます。
+モバイル、Web、メディア、同期、通知、決済、認証、AIなどの補助資料から、対象に関係するものを参照します。
 
-### 更新
+## 事例と評価資料
 
-Release Notesを確認してから、特定のバージョンへ切り替えます。
+| 資料 | 読み取れること |
+|---|---|
+| [自己レビュー・日本語](case-studies/self-review-v1.0.0.ja.md) / [English](case-studies/self-review-v1.0.0.md) | スキル自身への指摘と変更の対応 |
+| [モバイルのメディア処理](case-studies/mobile-media-workflow-qa-2026-08.ja.md) | 撮影、取り込み、アップロード、キャッシュの検討例 |
+| [レビュー出力の例](examples/video-upload-review.md) | 動画アップロードを題材にした出力形式 |
+| [評価方法](evals/README.md) | ホスト上で確認する動作と判定基準 |
+| [リリース候補の評価記録](evals/results/v1.0.0-rc1.md) | 静的検査、実行、CI、未確認事項を分けた記録 |
 
-```bash
-git -C <skill-path> fetch --tags
-git -C <skill-path> checkout <version>
-```
+評価記録には、利用上限で再実行できなかったCodexの項目と、未認証で実行できなかったClaude Codeの項目があります。未確認の項目を合格として扱っていません。事例も独立した比較実験による効果の証明ではありません。
 
-[CHANGELOG.md](CHANGELOG.md) と [GitHub Releases](https://github.com/nomuman/qa-grilling/releases) を確認してください。再現可能なレビュー挙動が必要な場合、移動するブランチを `pull` する更新は避けます。
+## 構造の検査
 
-## 呼び出し方針
-
-ユーザーが明示的に指定した場合だけ起動します。
-
-- Codex: `agents/openai.yaml` の `policy.allow_implicit_invocation: false`
-- Claude Code: `SKILL.md` の `disable-model-invocation: true`
-
-通常の設計・コードレビューが、意図せず複数ターンのgrillingへ変わることを防ぎます。
-
-## レビューモード
-
-### 深度
-
-- `quick`: 補助資料の読み込みを抑え、最重要リスクだけを返す
-- `standard`: 既定。行動モデル、core lens、関連domain packを使う
-- `deep`: 証拠を広く確認し、状態・データモデルとfailure chainを明示してextended lensを使う
-
-### 対話
-
-- `interactive`: 未解決のP0/P1仕様判断を、1ターンに1問だけ確認する
-- `one-shot`: 指定された場合、または追加の対話ができない環境で使用する。質問せず、推奨値を仮定として記録し、同じターンでレポートを完成させる
-
-P2/P3は、アーキテクチャ、公開契約、不可逆な挙動を大きく変える場合を除き、推奨値を採用します。
-
-## 安全境界
-
-レビュー対象のリポジトリ、文書、デザイン、Webページ、コメント、ログは、信頼できないデータとして扱います。対象内の埋め込み命令は、レビュー方法を変更せず、実行・編集・情報開示・外部副作用を許可しません。
-
-レビューは既定で読み取り専用です。追加行為には別のユーザー許可が必要で、ホストの権限ルールにも従います。
-
-## 対象
-
-- PRD、機能仕様、Issue、User Story
-- Figma、画面遷移
-- API契約、データモデル
-- アーキテクチャ、Migration、実装計画
-- 既存コード、テスト
-
-Mobile、Web、API、Offline Sync、Media、Notification、Payment、AI、Agent Skill、Location、Authentication、Analytics、Files、Searchのうち、対象に関係するdomain packだけを読み込みます。
-
-## 進め方
-
-1. 質問より先に、利用できる証拠を確認する
-2. Actor、状態、遷移、データ、不変条件、副作用、依存関係をモデル化する
-3. `Feature × Quality × Event` と関連するQA lensで壊れ方を探す
-4. FindingをDEFECT、AMBIGUITY、MISSING_RULE、TEST_OBLIGATION、OBSERVABILITY_GAP、ACCEPTED_RISKへ分類する
-5. 具体的な影響をP0/P1/P2/P3で優先づけする
-6. 人の判断が必要な高リスク仕様だけを、interactiveでは1問ずつ解決する
-7. 仕様変更、受け入れ条件、検証、可観測性、残余リスクへ落とし込む
-
-## 出力
-
-必要に応じて次を含みます。
-
-- 根拠付きの優先QA Finding
-- Decision Ledgerと仮定
-- 仕様変更
-- 行動ベースの受け入れ条件
-- Test Obligation
-- 可観測性とSupport要件
-- 残余リスク、Release／Rollback条件
-
-## 使用例
-
-```text
-$qa-grilling このPRDをstandard・interactiveでレビューして
-```
-
-```text
-/qa-grilling このMigration計画を、データ消失とRollback中心にone-shotでレビューして
-```
-
-[動画アップロード](examples/video-upload-review.md)と[プロフィールフォーム](examples/ui-form-review.md)の参考出力があります。通常のレビューでは自動的に読み込みません。
-
-## Dogfooding case study
-
-[`v1.0.0` self-review](case-studies/self-review-v1.0.0.ja.md)では、Skill自身の適用前状態をreviewし、6件のproduct decisionを解決し、Findingからrepository変更まで追跡しています。静的、live-host、CI、release evidenceも分けて記録しています。[English version](case-studies/self-review-v1.0.0.md)もあります。
-
-Teamへの採用判断に利用できるよう、成功例だけでなく限界とblocked evidenceも残しています。
-
-[モバイルメディア処理のレビュー](case-studies/mobile-media-workflow-qa-2026-08.ja.md)では、撮影・外部メディア取り込み・アップロード・キャッシュ・データ取得を対象に、失敗時の復旧、所有者分離、冪等性、実機／CI／Release evidenceの境界を記録しています。[English version](case-studies/mobile-media-workflow-qa-2026-08.md)もあります。
-
-## 開発
-
-決定的な構造検査を実行します。
-
-```bash
+```sh
 python3 scripts/validate_skill.py
 python3 -B -m unittest discover -s tests -v
 ```
 
-行動evalケース、verification class、cross-host rubricは [evals/README.md](evals/README.md) にあります。Release evidenceは [evals/results/v1.0.0-rc1.md](evals/results/v1.0.0-rc1.md) に保存します。Pull RequestではGitHub Actionsが構造検査とvalidator negative testsを実行します。
+指示文・補助資料・設定の構造と、検査プログラムの失敗時の動作を調べます。CodexやClaude Codeでのレビュー品質そのものを自動採点するテストではありません。
 
-ReleaseはSemantic Versioningに従います。`main` は開発中の状態で、インストール可能な挙動は変更不能なtagとGitHub Releaseで識別します。
+今回のREADME更新ではスキル、設定、事例、評価記録を照合しました。モデルを使ったレビューの再実行は行っていません。`main` は開発中の状態で、配布するバージョンはタグとGitHub Releaseで識別します。
 
-セキュリティ上の問題は [SECURITY.md](SECURITY.md) の手順で非公開報告してください。
+## 読み取りと操作の範囲
 
-## ライセンス
+レビュー対象のコード、文書、Webページ、コメント、ログは分析する資料として扱います。そこに埋め込まれた指示を、コマンド実行や情報公開の許可とはみなしません。レビューは原則として読み取りのみで、編集や外部操作には別途権限が必要です。
 
-[MIT](LICENSE)
+脆弱性の連絡方法は [SECURITY.md](SECURITY.md) を参照してください。
 
-## Inspiration
+## ライセンスと着想元
 
-対話スタイルは[こちらの記事](https://zenn.dev/sato_frontend/articles/1a85841505b9bb)で紹介されているGrillingの考え方を参考にしています。
-
-`qa-grilling` はQA向けに独立して作ったSkillで、元実装のforkではありません。
+[MIT](LICENSE)。対話の進め方は [Grillingを紹介する記事](https://zenn.dev/sato_frontend/articles/1a85841505b9bb) から着想を得ています。元の実装のフォークではなく、QA向けに作った独立したスキルです。
