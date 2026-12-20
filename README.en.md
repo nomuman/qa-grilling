@@ -2,15 +2,17 @@
 
 [日本語](README.ja.md)
 
-`qa-grilling` is an explicit-only Agent Skill for reviewing specifications and designs before implementation.
+An upload finishes on the server, but the connection drops before the app gets a reply. The user taps **Post** again. How many videos appear in the timeline?
 
-It models how a design can fail, prioritizes meaningful risks, asks only the product decisions that require human judgment, and converts the result into specification changes, acceptance criteria, test obligations, observability requirements, and residual risks.
+`qa-grilling` turns questions like this into a design review. The [video upload example](examples/video-upload-review.md) traces the transitions from selection to commit, then asks how a retry can produce exactly one post.
 
-> How can this design fail?
+```text
+$qa-grilling Run a standard, one-shot review. Users can select a video up to 500 MB.
+The app compresses it, uploads it in the background and shows it in the timeline.
+Focus on what happens if the connection drops before the reply reaches the app.
+```
 
-## Implementation and verification scope
-
-This repository contains agent instructions, domain references, examples, a structural validator, and evaluation records. It produces review findings and test obligations; it does not implement or execute those tests automatically. The [release-candidate record](evals/results/v1.0.0-rc1.md) includes blocked Codex reruns and unexecuted Claude Code checks. Those are not passes. This README update inspected these artifacts without rerunning a model-based review. The current Japanese overview is in [README.md](README.md).
+The review lists decisions, acceptance criteria and tests for the team to implement. CI checks document structure and configuration. The [release candidate record](evals/results/v1.0.0-rc1.md) documents a priority error in the initial Codex run. The corrected case and Claude Code behavior still need live verification.
 
 ## Install
 
@@ -19,27 +21,17 @@ Install a released version rather than tracking a moving `main` branch.
 ### Codex
 
 ```bash
-mkdir -p ~/.agents/skills
-git clone https://github.com/nomuman/qa-grilling ~/.agents/skills/qa-grilling
-git -C ~/.agents/skills/qa-grilling checkout <version>
+mkdir -p "$HOME/.agents/skills"
+git clone --branch v1.0.0 --single-branch https://github.com/nomuman/qa-grilling.git "$HOME/.agents/skills/qa-grilling"
 ```
 
-Replace `<version>` with a published tag such as `v1.0.0`.
-
-Codex discovers personal skills under `~/.agents/skills`.
-
-Invoke the skill explicitly:
-
-```text
-$qa-grilling review this feature before implementation
-```
+Use `$qa-grilling` in Codex as shown above.
 
 ### Claude Code
 
 ```bash
-mkdir -p ~/.claude/skills
-git clone https://github.com/nomuman/qa-grilling ~/.claude/skills/qa-grilling
-git -C ~/.claude/skills/qa-grilling checkout <version>
+mkdir -p "$HOME/.claude/skills"
+git clone --branch v1.0.0 --single-branch https://github.com/nomuman/qa-grilling.git "$HOME/.claude/skills/qa-grilling"
 ```
 
 Invoke the skill explicitly:
@@ -64,11 +56,12 @@ Keep the full repository together. `SKILL.md` routes to supporting files only wh
 Review the release notes, then switch to a specific release:
 
 ```bash
-git -C <skill-path> fetch --tags
-git -C <skill-path> checkout <version>
+skill_dir="$HOME/.agents/skills/qa-grilling"
+git -C "$skill_dir" fetch --tags
+git -C "$skill_dir" switch --detach v1.0.0
 ```
 
-See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/nomuman/qa-grilling/releases). Avoid updating by pulling a moving branch when reproducible review behavior matters.
+The example uses the Codex path. For Claude Code, use `$HOME/.claude/skills/qa-grilling`. Choose a release after reading [CHANGELOG.md](CHANGELOG.md) and the [release notes](https://github.com/nomuman/qa-grilling/releases).
 
 ## Invocation policy
 
@@ -147,8 +140,6 @@ Reference outputs are available for [video upload](examples/video-upload-review.
 ## Dogfooding case study
 
 The [v1.0.0 self-review](case-studies/self-review-v1.0.0.md) shows the skill reviewing its own baseline, resolving six product decisions, tracing findings into repository changes, and separating static, live-host, CI, and release evidence. A [Japanese version](case-studies/self-review-v1.0.0.ja.md) is also available.
-
-Use the case to decide whether the workflow fits your team. It includes limitations and blocked evidence rather than presenting dogfooding as independent proof.
 
 The [mobile media workflow review](case-studies/mobile-media-workflow-qa-2026-08.md) records how the workflow hardened capture, external-media import, upload, cache, and data reads, while keeping recovery, ownership, idempotency, device, CI, and release evidence distinct. A [Japanese version](case-studies/mobile-media-workflow-qa-2026-08.ja.md) is also available.
 

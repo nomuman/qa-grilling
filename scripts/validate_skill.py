@@ -101,8 +101,6 @@ def validate_resource_routing(errors: list[str], linked: set[Path]) -> None:
 
 
 def validate_docs(errors: list[str]) -> None:
-    english = read("README.md")
-    japanese = read("README.ja.md")
     shared_requirements = (
         "v1.0.0",
         "one-shot",
@@ -115,11 +113,11 @@ def validate_docs(errors: list[str]) -> None:
         "case-studies/self-review-v1.0.0.ja.md",
         "evals/results/v1.0.0-rc1.md",
     )
-    for value in shared_requirements:
-        if value not in english:
-            fail(errors, f"README.md is missing release or mode documentation: {value}")
-        if value not in japanese:
-            fail(errors, f"README.ja.md is missing release or mode documentation: {value}")
+    for path in ("README.md", "README.ja.md", "README.en.md"):
+        content = read(path)
+        for value in shared_requirements:
+            if value not in content:
+                fail(errors, f"{path} is missing release or mode documentation: {value}")
 
     if not read("LICENSE").startswith("MIT License\n"):
         fail(errors, "LICENSE must contain the MIT License text")
