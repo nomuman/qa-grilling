@@ -2,35 +2,36 @@
 
 [English](README.en.md)
 
-実装前の仕様や設計をレビューするAIエージェント向けスキルです。設計が失敗する状況を洗い出し、人の判断が必要な仕様を確認して、受け入れ条件やテスト項目にまとめます。
+動画を送信した直後に通信が切れ、利用者がもう一度「投稿」を押しました。サーバーが最初の動画を受け取っていたら、タイムラインには何件表示されるでしょうか。
 
-## 何をするスキルか
+`qa-grilling` は、短い仕様からこうした判断が必要な場面を探すレビュー用スキルです。[動画アップロードの例](examples/video-upload-review.md)では、送信から投稿確定までを図にし、同じ操作をやり直しても投稿が1件に保たれることを受け入れ条件にしています。
 
-仕様書、ユーザーフロー、API、データモデル、移行計画などを対象に、利用者・状態・データ・外部への影響を整理します。見つけた問題は、欠陥、曖昧な仕様、足りないルール、検証項目、運用上の課題などに分け、影響に応じて優先度を付けます。
+## 試す仕様
 
-出力には仕様の修正案、受け入れ条件、テスト項目、監視・調査に必要な情報、残るリスクが含まれます。レビューで作ったテスト項目を、自動で実装・実行するツールではありません。
+```text
+$qa-grilling 次の仕様を standard、one-shot でレビューしてください。
+利用者は500 MBまでの動画を選べます。アプリは動画を圧縮してバックグラウンドで送信し、
+成功したらタイムラインに表示します。返信が届く前に通信が切れた場合を重点的に確認してください。
+```
+
+レビュー結果では、再送を同じ投稿と判定する方法、送信状況を復元する条件、確認に必要なテストを追えます。テストの実装と実行は開発側で行います。
 
 ## インストール
 
 Codexでは、リポジトリ一式をスキルのディレクトリへ配置します。次の例は新規導入用です。同じ名前のスキルがある場合は、既存の内容を確認してから更新してください。
 
 ```sh
-git clone https://github.com/nomuman/qa-grilling ~/.agents/skills/qa-grilling
-git -C ~/.agents/skills/qa-grilling checkout <version>
+mkdir -p "$HOME/.agents/skills"
+git clone --branch v1.0.0 --single-branch https://github.com/nomuman/qa-grilling.git "$HOME/.agents/skills/qa-grilling"
 ```
 
-`<version>` は [公開済みリリース](https://github.com/nomuman/qa-grilling/releases) のタグに置き換えます。更新する際も、[CHANGELOG.md](CHANGELOG.md) と差分を確認して使うバージョンを選びます。
+この例は [v1.0.0](https://github.com/nomuman/qa-grilling/releases/tag/v1.0.0) を使います。更新時には [CHANGELOG.md](CHANGELOG.md) と差分を確認します。
 
 Claude Codeでは `~/.claude/skills/qa-grilling/`、プロジェクト内だけで使う場合は `.agents/skills/qa-grilling/` または `.claude/skills/qa-grilling/` に配置します。補助資料があるため、`SKILL.md` だけでなくリポジトリ一式を配置してください。
 
-## 呼び出し方
+## レビューの指定
 
-Codexでは次のように明示して呼び出します。
-
-```text
-$qa-grilling この仕様を実装前にレビューして。
-standard、one-shotで、データ消失と再試行を重点的に確認して。
-```
+Codexでは上の例のように `$qa-grilling` を付けます。
 
 Claude Codeでは `/qa-grilling` を使います。通常の会話やレビュー依頼で自動起動しないよう、スキルとCodex向け設定に明示呼び出しの指定があります。
 
@@ -53,7 +54,7 @@ Claude Codeでは `/qa-grilling` を使います。通常の会話やレビュ�
 | [評価方法](evals/README.md) | ホスト上で確認する動作と判定基準 |
 | [リリース候補の評価記録](evals/results/v1.0.0-rc1.md) | 静的検査、実行、CI、未確認事項を分けた記録 |
 
-評価記録には、利用上限で再実行できなかったCodexの項目と、未認証で実行できなかったClaude Codeの項目があります。未確認の項目を合格として扱っていません。事例も独立した比較実験による効果の証明ではありません。
+[候補版の記録](evals/results/v1.0.0-rc1.md)では、Codexの初回実行で優先度判定に問題がありました。修正後の再実行は利用上限で止まり、Claude Codeでの確認も未実施です。
 
 ## 構造の検査
 
@@ -62,9 +63,7 @@ python3 scripts/validate_skill.py
 python3 -B -m unittest discover -s tests -v
 ```
 
-指示文・補助資料・設定の構造と、検査プログラムの失敗時の動作を調べます。CodexやClaude Codeでのレビュー品質そのものを自動採点するテストではありません。
-
-今回のREADME更新ではスキル、設定、事例、評価記録を照合しました。モデルを使ったレビューの再実行は行っていません。`main` は開発中の状態で、配布するバージョンはタグとGitHub Releaseで識別します。
+CIは指示文、三つのREADME、補助資料へのリンク、呼び出し設定を検査します。回答の品質は [評価ケース](evals/README.md) を使って各環境で確認します。
 
 ## 読み取りと操作の範囲
 
