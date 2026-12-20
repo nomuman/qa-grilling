@@ -46,6 +46,12 @@ class ValidatorTest(unittest.TestCase):
         result, output = self.run_validator()
         self.assertEqual(0, result, output)
 
+    def test_incomplete_english_readme_is_rejected(self) -> None:
+        self.replace("README.en.md", "allow_implicit_invocation: false", "no policy")
+        result, output = self.run_validator()
+        self.assertEqual(1, result)
+        self.assertIn("README.en.md", output)
+
     def test_implicit_invocation_is_rejected(self) -> None:
         self.replace("agents/openai.yaml", "allow_implicit_invocation: false", "allow_implicit_invocation: true")
         result, output = self.run_validator()
