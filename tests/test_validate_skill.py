@@ -59,6 +59,29 @@ class ValidatorTest(unittest.TestCase):
         self.assertEqual(1, result)
         self.assertIn("disable implicit invocation", output)
 
+    def test_required_fields_must_be_active_and_unambiguous(self) -> None:
+        source = self.root / "SKILL.md"
+        content = source.read_text(encoding="utf-8")
+        for field, replacement in [
+            ("disable-model-invocation: true", "# disable-model-invocation: true"),
+            ("disable-model-invocation: true", "disable-model-invocation: true\ndisable-model-invocation: false"),
+            ("name: qa-grilling", "name: qa-grilling-other"),
+            ("description:", "description:\n#"),
+        ]:
+            with self.subTest(replacement=replacement):
+                source.write_text(content.replace(field, replacement, 1), encoding="utf-8")
+                result, output = self.run_validator()
+                self.assertEqual(1, result, output)
+                self.assertIn("SKILL.md", output)
+                self.assertIn(field.split(":")[0], output)
+
+    def test_conflicting_invocation_policies_are_rejected(self) -> None:
+        self.replace("agents/openai.yaml", "allow_implicit_invocation: false",
+                     "allow_implicit_invocation: false\n  allow_implicit_invocation: true")
+        result, output = self.run_validator()
+        self.assertEqual(1, result, output)
+        self.assertIn("disable implicit invocation", output)
+
     def test_broken_link_is_rejected(self) -> None:
         (self.root / "references" / "domains" / "agent-skills.md").unlink()
         result, output = self.run_validator()

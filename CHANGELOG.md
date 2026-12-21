@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- Short reviews put the acceptance check next to the finding. The examples separate missing rules from tests that still need to run.
+- The validator checks for conflicting invocation settings and missing or duplicate frontmatter fields.
+
 ## [1.0.0] - 2026-08-29
 
 ### Added

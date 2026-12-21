@@ -1,125 +1,27 @@
-# Grilling protocol
+# Asking about an unresolved decision
 
-The grilling loop exists to resolve design decisions, not to interview the user for context the agent could discover itself.
+Use this guide only in interactive mode. In one-shot mode, or when asked to use your judgment, state your recommended default as an assumption and finish the review.
 
-Use it only in interactive mode. In one-shot or non-interactive work, apply the recommended default, record it as an assumption, and complete the report without asking a question.
+## Is a question necessary?
 
-## Before asking
+| Evidence | Response |
+|---|---|
+| A spec, test or contract already answers it | Give the acceptance check. |
+| Two requirements contradict each other | Quote the conflicting rules briefly and explain what breaks. |
+| A missing source could settle it | Look for the source within scope, or record the verification gap. |
+| Either option has a small, recoverable cost | Pick a default and mark the assumption. |
+| A reachable P0/P1 outcome depends on a product choice | Ask about the most consequential choice. |
 
-For each candidate question:
+Ask P0 before P1. For a tie, choose the decision that settles the most other cases. If an apparently minor choice changes a public contract or commits an irreversible action, reassess its impact first.
 
-1. Search available specs, code, tests, designs, schemas, and adjacent behavior.
-2. Decide whether the answer is already known or safely derivable.
-3. If behavior is defined, convert it to a test obligation instead of asking.
-4. If implementation is obviously defective, report a defect instead of asking for product preference.
-5. Ask only when a meaningful product/design choice remains.
+## One turn
 
-## Question shape
+> A device can come online with edits to a note someone deleted elsewhere. I recommend keeping the edits as a private draft. That lets the author recover the text while keeping the shared note deleted. Should we keep that draft?
 
-Each turn should contain one decision.
+Then wait. Skip questions about storage limits, analytics or UI wording unless the answer changes this decision. A single sentence with several unrelated choices still asks several questions.
 
-Use this structure when helpful:
+## Carry the answer forward
 
-```text
-[What is undefined/conflicting]
+Record the decision, who made it, the affected requirement and the check it changes. If the answer is “keep a draft”, check that the draft survives a restart and stays out of the shared notebook.
 
-Recommended default: [one concrete choice]
-
-Why: [short reason / trade-off]
-
-[One decision question]
-```
-
-Do not force the exact wording when a shorter natural question works.
-
-## Good questions
-
-Good questions:
-
-- point to a reachable scenario;
-- explain why the decision matters;
-- separate recommendation from known fact;
-- are answerable without writing an essay;
-- resolve one branch of the design tree.
-
-Example:
-
-```text
-The server may complete an upload after the client times out, so a retry can arrive after the asset already exists.
-
-Recommended default: use the same upload ID as an idempotency key until the operation reaches a terminal state.
-
-Should retries with the same upload ID return the existing committed asset rather than create a second one?
-```
-
-## Bad questions
-
-Avoid:
-
-```text
-What edge cases should we support?
-```
-
-```text
-What do you want the error handling to be?
-```
-
-```text
-Please answer these 17 questions before I continue.
-```
-
-These push QA reasoning back onto the user.
-
-## Decision ledger
-
-After each answer, record:
-
-```text
-Decision ID: D-001
-Context: upload interrupted after server has accepted chunks
-Decision: resume automatically on next launch
-Reason: reduce retransmission and perceived data loss
-Affected areas: local persistence, upload API, UI state, tests, telemetry
-New risks introduced: stale/expired upload session on resume
-```
-
-IDs are optional in lightweight reviews but useful for deep reviews.
-
-## Re-run after decisions
-
-A decision can create new states. Re-run the relevant lenses.
-
-Example:
-
-```text
-Decision: auto-resume upload
-```
-
-New QA questions may include:
-
-- What if credentials expired before resume?
-- What if the server discarded the upload session?
-- What if the user deleted the local source file?
-- What if the user switched accounts?
-
-Do not blindly recurse forever. Stop when new branches are low-risk, defined, or ordinary test obligations.
-
-## Ordering
-
-Ask in this order:
-
-1. P0 unresolved decisions;
-2. P1 unresolved decisions;
-3. decisions that unlock several downstream branches;
-4. P2 only when they materially affect design or acceptance criteria;
-5. avoid grilling P3 polish unless explicitly requested.
-
-By default, ask only unresolved P0/P1 decisions. Ask a P2 decision only when it materially changes architecture, a public contract, or irreversible behavior. Otherwise apply the recommended default and record it as an assumption.
-
-## User says “use your judgment”
-
-Choose the recommended default, mark it as an assumption/decision, and continue. Do not keep asking for confirmation.
-
-## User stops the review
-
-Return what is known so far, including unresolved P0/P1 decisions and residual risks. Never discard the decision ledger.
+Stop when the remaining work consists of tests, known defects or documented assumptions. If the user stops early, preserve the decision ledger, open high-risk choices and remaining gaps. Do not mark the review complete.

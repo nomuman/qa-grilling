@@ -1,5 +1,5 @@
 # Web
 
-Activate for browser-delivered experiences.
-
-Consider refresh, back and forward navigation, multiple tabs, stale cached assets, cookie or session expiry, CSRF where applicable, disabled or full browser storage, service worker mismatch, browser compatibility, responsive layouts, zoom, keyboard and focus behavior, duplicate form submission, and optimistic UI after server rejection.
+- Submit a form, go back and reopen it in another tab. Check focus, the pending state and repeated submission. Reject the optimistic update on the server and confirm the form keeps the user's input.
+- Expire the session with a tab open. Check the server's request protections, stale pages, a service worker serving an older version and storage that is full or unavailable.
+- Use the narrowest supported window, zoom in, and finish by keyboard in each supported browser. Look for clipped actions, focus hidden under sticky bars and errors announced only by color.

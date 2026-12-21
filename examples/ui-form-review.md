@@ -1,73 +1,24 @@
-# Example: account profile form review
+# Counting characters in a display name
 
-## Input
+## Request
 
-```text
-Users can edit display name and bio.
-Display name is required and limited to 30 characters.
-Bio is optional and limited to 160 characters.
-Save button writes the profile to the server.
-```
+> Review this rule in quick, one-shot mode. A profile needs a display name of up to 30 characters and an optional bio of up to 160. Save writes both fields to the server.
 
-## Behavior model
+## Example response
 
-States:
+**A name may fit on the screen and still be rejected on save.** The spec leaves the counting rule open. A flag emoji such as 🇯🇵 looks like one character and contains two Unicode code points.
 
-```text
-viewing
-→ editing
-→ saving
-→ saved
-   or
-→ failed
-```
+**A1 · proposed rule.** Use the same count on the form and server. Reuse the product's existing rule if it has one. For this review, assume the limit counts grapheme clusters.
 
-Important questions include whether local edits can be lost, whether repeated saves are safe, and whether character-count semantics are consistent across client and server.
+| Input | Expected under A1 |
+|---|---|
+| Empty name, valid bio | Keep the entered bio and identify the required field. |
+| 29 letters followed by 🇯🇵, empty bio | Save successfully, then show the same name after reload. |
+| 30 letters followed by 🇯🇵 | Reject the change. Associate the error with the name field and move focus there. |
+| Valid name and 160, then 161 letters in the bio | Accept the first length and reject the second without overwriting the saved profile. |
 
-## Findings
+Only the supplied rule was reviewed. The character counter, server and keyboard behavior still need to be checked.
 
-### P2 — Character-count semantics may differ
+## If the rule already specifies grapheme clusters
 
-**Type:** AMBIGUITY if unspecified
-
-“30 characters” can mean code units, Unicode scalar values, or grapheme clusters. Emoji and combining sequences can expose client/server disagreement.
-
-If the existing product already has a standard counting rule, discover and reuse it rather than grilling the user.
-
-### P2 — Double submit
-
-**Type:** TEST_OBLIGATION if the implementation disables/coalesces duplicate saves; otherwise MISSING_RULE
-
-Rapidly pressing Save must not produce conflicting writes or misleading success feedback.
-
-### P2 — Navigation during save
-
-**Type:** MISSING_RULE
-
-What happens if the user leaves the screen while the save request is pending? The product should avoid a state where the UI implies edits were discarded while the server actually committed them.
-
-### P2 — Server-side validation
-
-**Type:** TEST_OBLIGATION
-
-Client-side limits do not replace server validation.
-
-### P2 — Accessibility of validation errors
-
-**Type:** TEST_OBLIGATION
-
-Errors should be associated with the relevant field, reachable by screen reader/keyboard users, and not communicated by color alone.
-
-## Boundary obligations
-
-For a required max-30 display name, useful representatives include:
-
-- empty;
-- 1;
-- 29;
-- 30;
-- 31;
-- whitespace-only if relevant;
-- Unicode/emoji examples if supported.
-
-Do not ask the user about each boundary. These are test obligations unless a semantic rule is actually missing.
+Skip the assumption. Send the boundary cases straight to the test plan. No question is needed.

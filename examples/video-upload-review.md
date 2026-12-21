@@ -1,123 +1,42 @@
-# Example: video upload design review
+# The upload succeeded but the reply was lost
 
-## Input
+## Request
 
-```text
-Users can select a video up to 500 MB.
-The app compresses it and uploads it in the background.
-On success the video appears in the user's timeline.
-```
+> A person selects a video up to 500 MB. The app compresses and uploads it in the background, then shows it in the timeline. Review what happens if the connection drops before the reply arrives.
 
-## First pass model
+## Example one-shot review
+
+**Retrying can create a second post.** The spec says when to show the post but leaves the retry rule open. The server may have saved the video even though the app still shows “Retry”.
 
 ```text
-select
-  ↓
-validate
-  ↓
-compress
-  ↓
-queued
-  ↓
-uploading
-  ├─ retrying
-  ├─ paused/interrupted ?
-  ├─ failed
-  └─ committed
-        ↓
-     timeline-visible
+Select → compress → queue → upload → server commits → app receives reply
+                              │                │
+                       no commit yet      reply lost
+                              └─ same retry UI ─┘
 ```
 
-Potential invariants:
+**F1 · missing rule.** The person sees the same failure in both cases. A fresh ID on every retry would make a second commit possible. The API contract was unavailable, so this remains a design risk.
 
-- one user action must not create multiple committed videos;
-- a committed video must belong to the correct account;
-- a video must not appear as successfully posted before the server commit is known;
-- a failed temporary upload must not leak indefinitely in local storage.
+**A1 · proposed behavior.** Issue an operation ID when the user starts posting. Persist it with the account and reuse it for retries, including after a restart. A new post gets a fresh ID even if the file is identical.
 
-## High-value findings
+| Event | Acceptance check |
+|---|---|
+| Connection drops before the commit | Retry saves one post. |
+| Server saves the post but the reply is lost | Retry returns the saved post. The timeline contains one item. |
+| The app exits after the commit | On relaunch, the pending job resolves to that same post. |
+| Another account signs in | The pending video stays out of the new account. No retry runs as the second user. |
+| The user deliberately posts the file again | The new operation creates a second post. |
 
-### P1 — Missing interruption semantics
+The account check matters on every lookup. A request from a different account must never return the previous user's video.
 
-**Type:** MISSING_RULE
+**Evidence.** This example uses the supplied text and the mobile, media, API and offline references. The table describes tests to run. It contains no device or server results.
 
-The feature says “background upload” but does not define process death, OS suspension, device reboot, or app upgrade while work is in flight.
+**Before release.** Drop the response after a confirmed commit, restart the app and compare post counts. Record a scoped operation reference, attempt number, commit status and visible result. Keep video content, account details and credentials out of the log.
 
-This affects local persistence, server upload sessions, UI state, and tests.
+## When to ask instead
 
-This deserves grilling.
+In an interactive review, check existing retry and ownership rules first. If an unresolved choice could block posting after a restart, ask one question.
 
-### P1 — Unknown-success duplicate risk
+> The app can restart after the server saves the video but before the reply arrives. I recommend looking up the original upload before retrying, which may add a short wait. Should the app resume that pending post automatically when the same account returns?
 
-**Type:** AMBIGUITY
-
-Scenario:
-
-```text
-client uploads final chunk
-→ server commits video
-→ response is lost
-→ client times out
-→ client retries
-```
-
-Without idempotency, the retry can create a duplicate post.
-
-Recommended default: reuse a stable upload ID as the idempotency key until a terminal server state is confirmed.
-
-This deserves grilling if the API contract does not already define it.
-
-### P1 — Account switch during queued upload
-
-**Type:** MISSING_RULE
-
-A background task may survive after logout/account switch. The design must guarantee that queued content cannot be committed to the wrong account.
-
-### P2 — Storage pressure during compression
-
-**Type:** TEST_OBLIGATION or MISSING_RULE depending on implementation
-
-Compression can temporarily require substantial extra local storage. Verify behavior when temporary storage cannot be allocated and guarantee cleanup after failure.
-
-### P2 — Thermal / memory risk
-
-**Type:** TEST_OBLIGATION
-
-Large video compression + upload should be exercised on slower / lower-memory devices and during repeated uploads. This does not require a product decision unless explicit limits or throttling behavior are needed.
-
-## Grilling turn example
-
-```text
-An upload can be committed by the server even if the client never receives the success response. Retrying without a stable identity can therefore create a duplicate video.
-
-Recommended default: assign an upload ID before transfer and make all retries with that ID idempotent.
-
-Should the server return the existing committed video when it receives a retry for an already-committed upload ID?
-```
-
-## Resulting acceptance criteria example
-
-```text
-Given an upload has already been committed for upload_id X
-When the client repeats the commit request with upload_id X
-Then the server returns the existing committed asset
-And no second timeline item is created.
-```
-
-## Observability example
-
-Useful structured fields:
-
-- upload_id
-- user/account ID in privacy-safe internal form
-- local state
-- server state
-- attempt count
-- resume offset
-- compression duration
-- upload duration
-- network category
-- structured failure reason
-- app version
-
-Do not log media contents, auth tokens, or unnecessary sensitive metadata.
+If the product already specifies automatic recovery, test it. For a one-shot review, state the assumption and finish.

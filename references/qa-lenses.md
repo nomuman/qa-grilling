@@ -1,601 +1,155 @@
-# QA lens catalog
+# Extended QA checks
 
-This catalog is a source of hypotheses, not a checklist to print verbatim.
-
-Use every core family as a mental scan, then spend depth where the system and risk justify it.
+Use a section when it can change an acceptance criterion. Start with the operation that can do the most harm.
 
 ## 1. Functional correctness
 
-Check whether stated business behavior is internally consistent.
-
-Look for:
-
-- contradictory rules;
-- missing preconditions/postconditions;
-- actions that can succeed without satisfying required conditions;
-- derived values that can disagree with source data;
-- hidden coupling between features;
-- behavior that differs depending on entry point.
+Reach the action from the main screen and a secondary entry point. Can either path report success with a required condition missing, or leave a derived total out of date?
 
 ## 2. State and transition validity
 
-Model stable and transient states explicitly.
-
-Probe:
-
-- unreachable states;
-- reachable but unspecified states;
-- illegal transitions;
-- transitions triggered twice;
-- transitions interrupted halfway;
-- UI state diverging from server state;
-- stale transient states that never resolve;
-- transitions after delete/logout/expiry.
-
-Useful question: **What states can the user or system get stuck in?**
+Draw the states a user or worker can actually reach. Repeat a transition, interrupt it halfway and deliver a late reply after cancellation. Which transitions should now be impossible?
 
 ## 3. Inputs and validation
 
-Consider:
-
-- null / missing / empty;
-- malformed values;
-- unexpected types;
-- whitespace and normalization;
-- encoding;
-- very long values;
-- unsupported combinations;
-- client validation vs server validation;
-- trusted vs untrusted sources.
-
-Validation must protect invariants, not merely improve form UX.
+Compare missing, empty and whitespace-only values with a wrong type or malformed input. Check where normalization occurs and whether the server enforces the same constraints as the client.
 
 ## 4. Boundaries and equivalence classes
 
-Use classic boundary analysis intentionally:
-
-- minimum;
-- minimum - 1;
-- minimum + 1;
-- maximum;
-- maximum - 1;
-- maximum + 1;
-- zero;
-- one;
-- empty;
-- typical representative values.
-
-Check semantic boundaries too: first/last page, first/last day, before/after expiry, free/paid tier, permission granted/denied.
+Use a representative valid case, an empty case, and values on either side of each limit. Name the unit first. Thirty visible characters and thirty encoded bytes describe different inputs.
 
 ## 5. Data integrity
 
-Ask what must never become inconsistent.
-
-Probe:
-
-- partial writes;
-- duplicate records;
-- orphaned records/files;
-- stale references;
-- denormalized values drifting apart;
-- client/server disagreement;
-- cache/source-of-truth disagreement;
-- deletion propagation;
-- restore behavior.
-
-Write invariants for high-risk data.
+After a partial write, compare the primary record, dependent rows, files and cached totals. Look for an orphan, duplicate or stale reference that survives a refresh or deletion.
 
 ## 6. Persistence and durability
 
-Consider:
-
-- crash during save;
-- transaction boundaries;
-- fsync/commit assumptions;
-- local cache corruption;
-- storage quota exhaustion;
-- schema evolution;
-- recovery after restart;
-- persistence of transient states that should not survive restart.
+Stop during a save, reopen, then read from a second session. Which acknowledged values survive? Check transaction boundaries, cache loss, disk exhaustion and interrupted persistence.
 
 ## 7. Concurrency and race conditions
 
-Look for:
-
-- two taps;
-- two tabs/windows;
-- two devices;
-- client + background job;
-- admin + user action;
-- webhook + client retry;
-- read-modify-write races;
-- stale optimistic updates;
-- lost updates;
-- conflicting locks.
-
-Ask which ordering assumptions are actually guaranteed.
+Have a second device, tab, background worker or administrator change the same object. Reverse the completion order. Which result wins, and what happens to the other edit?
 
 ## 8. Idempotency and repetition
 
-Any operation that can retry should define repeat semantics.
-
-Check:
-
-- duplicate POST/submission;
-- double payment;
-- duplicate notification;
-- repeated webhook;
-- retry after timeout where success status is unknown;
-- replay after reconnect;
-- repeated destructive action.
-
-Prefer explicit idempotency keys or invariant-enforcing design for irreversible side effects.
+Repeat a submission, callback or payment confirmation after losing a reply. Confirm one effect for the original operation, and a distinct effect for a deliberate new request.
 
 ## 9. Failure and partial failure
 
-Do not treat failure as a boolean.
-
-Consider:
-
-- fail before side effect;
-- side effect succeeds but response fails;
-- one of several side effects fails;
-- compensation fails;
-- dependency A succeeds, dependency B fails;
-- retry succeeds after earlier partial success;
-- user navigates away during recovery.
-
-Ask whether the system can explain what happened and reach a stable state.
+Compare failure before a write, after a write but before the reply, and after only one dependent write. Can the system tell which effects need repair?
 
 ## 10. Retry and recovery
 
-Check:
-
-- retry ownership: client, server, queue, OS;
-- retry limits and backoff;
-- retry storms;
-- retry after authentication expiry;
-- resumability;
-- cancellation of retries;
-- user-visible status;
-- permanent vs transient errors;
-- dead-letter/manual recovery path.
+Find every layer that retries. Check the combined attempt limit, backoff, expiry, lost credentials and the point where the user regains control. A retry needs a stopping condition.
 
 ## 11. Cancellation and interruption
 
-Probe cancellation at every expensive/long-running step.
-
-What happens when:
-
-- user presses cancel;
-- user navigates back;
-- process is killed;
-- OS suspends work;
-- request is cancelled but server work continues;
-- cancellation arrives after completion.
-
-Cancellation semantics should be explicit when side effects matter.
+Cancel or leave the screen as the server commits. Check the message shown on return, late completion and temporary files. Distinguish stopping the local wait from cancelling the operation.
 
 ## 12. Network and distributed behavior
 
-Consider:
-
-- offline at start;
-- offline midway;
-- very slow connection;
-- DNS failure;
-- TLS failure;
-- connection switch Wi-Fi ↔ cellular;
-- captive portal;
-- proxy/VPN differences;
-- packet loss;
-- server timeout;
-- client timeout shorter than server execution;
-- eventual consistency;
-- clock skew;
-- duplicate/reordered messages.
-
-Never infer server failure from a client timeout without considering unknown success.
+Compare offline start, a stalled connection, network change and recovery. Include service lookup or handshake failure where relevant. Verify behavior under late, repeated and reordered delivery.
 
 ## 13. External dependencies
 
-For every third party or platform service, ask:
-
-- what if it is slow/down;
-- what if response schema changes;
-- what if quota is exceeded;
-- what if credentials expire;
-- what if it returns partial or stale data;
-- what if a webhook is duplicated/delayed/missing;
-- what behavior is owned locally vs externally.
+When a provider slows down, changes its response, rejects credentials or reaches quota, which part of the workflow still works? Check whether fallback data is identified as stale.
 
 ## 14. Lifecycle
 
-Relevant to apps, browsers, workers, and long-running processes.
-
-Check:
-
-- foreground/background;
-- process kill;
-- restart;
-- browser refresh;
-- tab close/reopen;
-- sleep/wake;
-- device reboot;
-- session restoration;
-- OS reclaiming resources;
-- background execution limits.
+Background, suspend, kill and restore the app, or refresh and reopen a browser tab. Compare the restored account, pending work, progress and visible result with the durable state.
 
 ## 15. Compatibility
 
-Consider:
-
-- old client ↔ new server;
-- new client ↔ old/stale data;
-- API version mismatch;
-- unsupported OS/browser/device;
-- feature-flag mismatch;
-- cached old frontend assets;
-- partially rolled-out backend;
-- mixed-version multi-device use.
+Cross the oldest supported client with the current server and the newest reader with older data. Check unsupported capabilities and version errors on the relevant devices or browsers.
 
 ## 16. Migration
 
-Review both forward and backward movement.
-
-Check:
-
-- schema migration on real historical data;
-- partial migration;
-- interrupted migration;
-- repeated migration;
-- rollback after data shape changed;
-- old clients writing old format;
-- migration ordering across services;
-- defaults for newly required fields.
+Use a representative historical record. Interrupt the migration, repeat it, then roll back after a new write. Compare counts, ownership and field values before and after.
 
 ## 17. Performance and latency
 
-Check UX and system behavior under:
-
-- cold start;
-- large datasets;
-- slow device;
-- slow backend;
-- repeated navigation;
-- concurrent load;
-- long lists;
-- expensive serialization/deserialization;
-- N+1 calls;
-- excessive polling.
-
-Define meaningful budgets when performance is a product requirement.
+Measure cold start and repeated use with a slow device, a large data set or a slow dependency. Record time to the first usable action as well as completion.
 
 ## 18. Memory and resource use
 
-Probe:
-
-- large images/video/audio;
-- buffering entire files;
-- duplicated in-memory representations;
-- leaked controllers/listeners;
-- long sessions;
-- cache growth;
-- background accumulation;
-- low-memory devices.
+Repeat a large import or media preview. Track peak memory and what remains after closing. Check retained listeners, file handles, duplicate buffers and full-file reads.
 
 ## 19. CPU, thermal, battery and bandwidth
 
-Especially for mobile/media/location/background work.
-
-Look for:
-
-- sustained encoding/decoding;
-- tight polling loops;
-- retry storms;
-- unnecessary wakeups;
-- frequent GPS use;
-- repeated compression;
-- uploads over cellular;
-- background activity after user intent has ended.
+Run a sustained operation on battery or metered data. Check polling, retries, wakeups and work left running after the user leaves. Observe when thermal limits change the result.
 
 ## 20. Storage and quotas
 
-Consider:
-
-- disk nearly full;
-- temporary-file growth;
-- cache eviction;
-- database limits;
-- cloud quota;
-- per-user quota;
-- cleanup after failed operations;
-- duplicate local/remote copies.
+Start just below the required free space or quota. Include temporary copies, cache eviction and per-account limits. Make sure failure frees enough space for recovery.
 
 ## 21. Authentication
 
-Check:
-
-- session expiry during operation;
-- refresh token failure;
-- logout while background work continues;
-- account switching;
-- revoked sessions;
-- reauthentication for sensitive actions;
-- anonymous → authenticated migration.
+Expire the session during a write. Follow refresh failure, logout, and sign-in as another user. What happens to pending tasks and locally stored results?
 
 ## 22. Authorization
 
-Do not assume hidden UI is authorization.
-
-Check every object and action for:
-
-- ownership;
-- role changes;
-- stale permissions;
-- direct-object access;
-- shared-resource revocation;
-- server-side enforcement;
-- background jobs using outdated authorization context.
+Compare the owner's access with a recipient's after a role change or revocation. Confirm that the service and cached views both honor the current scope.
 
 ## 23. Security and abuse
 
-Use risk-appropriate threat thinking.
-
-Consider:
-
-- injection;
-- unsafe deserialization;
-- path/file handling;
-- SSRF-style external fetches;
-- replay;
-- brute force/rate abuse;
-- resource amplification;
-- enumeration;
-- malicious file/content input;
-- privilege escalation;
-- secret exposure;
-- insecure defaults.
-
-Do not turn QA review into exploit instructions; focus on requirements and protections.
+Identify where untrusted input reaches a parser, path, external fetch or privileged action. Check the documented validation, authorization, rate limits and replay rules at that boundary.
 
 ## 24. Privacy and data governance
 
-Map sensitive data through its lifecycle.
-
-Check:
-
-- collection necessity;
-- default visibility;
-- access scope;
-- retention;
-- deletion;
-- export;
-- logs/analytics/crash reports;
-- screenshots/previews/notifications;
-- third-party processing;
-- account switching;
-- backups and derived data.
-
-Ask whether diagnostics accidentally contain content, tokens, IDs, location, or other sensitive fields.
+Trace collection, default audience, sharing, export, retention and deletion. Include logs, diagnostics, backups and analytics when they hold copies. Record which copies can outlive the original.
 
 ## 25. Accessibility
 
-Consider:
-
-- screen reader names/roles/states;
-- keyboard navigation;
-- focus order and focus recovery;
-- dynamic type / text scaling;
-- contrast and non-color cues;
-- touch target size;
-- reduced motion;
-- captions/transcripts where relevant;
-- time limits;
-- error identification;
-- logical reading order.
-
-Accessibility failures are functional failures for affected users.
+Finish the core task by keyboard and with a screen reader. Check names, states, focus after errors and dialogs, enlarged text, contrast, motion settings and cues beyond color.
 
 ## 26. Internationalization and localization
 
-Check:
-
-- text expansion;
-- RTL where supported;
-- pluralization;
-- number/currency formatting;
-- sorting/collation;
-- Unicode normalization;
-- locale-sensitive case conversion;
-- addresses/names not fitting local assumptions.
+Try a long translation, a right-to-left locale where supported, and a mixed-script name. Compare plural forms, sorting, numeric and currency formats, input and truncation.
 
 ## 27. Date, time and timezone
 
-Probe:
-
-- DST transitions;
-- midnight;
-- leap day;
-- timezone change;
-- user timezone vs server timezone;
-- locale calendar/formatting;
-- clock skew;
-- expired-at boundary;
-- scheduled jobs around DST;
-- historical timezone rules where relevant.
-
-Use absolute instants internally where appropriate and make display semantics explicit.
+Cross midnight, a clock change or leap day. Compare the user's calendar and time zone with the server's. Distinguish an instant, a local date and a recurring local time.
 
 ## 28. UX and human error
 
-Check what happens when users behave reasonably but not ideally.
-
-Consider:
-
-- rapid taps;
-- back navigation;
-- accidental destructive action;
-- unclear loading state;
-- no feedback after action;
-- action remains enabled while pending;
-- retry without explanation;
-- silent overwrite;
-- dead-end screen;
-- error message without recovery action;
-- destructive default selection.
+Tap twice, go back during a wait, and return after a failure. Can someone tell what finished, what was retained and which action is safe to take next?
 
 ## 29. Expectation, trust and user control
 
-A technically correct system can still fail the user.
-
-Ask:
-
-- Does the outcome match what the user reasonably expects?
-- Is it obvious what the system did?
-- Can the user tell whether an operation is still running?
-- Can they undo, cancel, retry, or inspect the result where appropriate?
-- Does the system act autonomously without making that clear?
-- Could success still leave the user anxious that data was lost, shared, charged, or changed?
-- Does an error make recovery feel possible?
-
-Treat surprise, ambiguity, and loss of control as quality risks when they affect behavior or trust.
+Before a public or costly action, ask what a person would expect to happen and who would see it. Compare the preview, actual result and controls for changing that choice.
 
 ## 30. Destructive actions and reversibility
 
-For delete, overwrite, send, publish, charge, revoke, reset:
-
-- what is irreversible;
-- confirmation quality;
-- undo window;
-- duplicate action;
-- stale target;
-- partial completion;
-- auditability;
-- recovery/support path.
+Change the target while confirmation is open. Check which version is deleted, overwritten or sent. Verify partial completion, repeated confirmation and any promised undo window.
 
 ## 31. Observability and diagnostics
 
-For every meaningful failure, ask whether production evidence can answer:
-
-- what operation failed;
-- which state it was in;
-- which attempt/retry;
-- client/server correlation;
-- dependency and error category;
-- elapsed time;
-- whether side effect committed;
-- user-visible outcome;
-- app/service version;
-- privacy-safe environment context.
-
-Prefer structured reason codes over free-text logs.
+Use a scoped operation ID to distinguish an unstarted request, a failed attempt and a committed write with a missing reply. Verify that diagnosis needs no user content or credentials.
 
 ## 32. Supportability
 
-Can support or operators help a user without guessing?
-
-Consider:
-
-- stable operation IDs;
-- user-visible reference IDs for severe failures;
-- audit events;
-- safe replay/recovery tools;
-- status visibility;
-- clear distinction between local and server state.
+Can support identify a failed action from a safe reference and explain its state? Confirm the recovery path is authorized, auditable and safe to repeat.
 
 ## 33. Rollout and rollback
 
-Check:
-
-- feature flags;
-- gradual rollout;
-- mixed populations;
-- old/new data formats;
-- rollback after writes;
-- config propagation delay;
-- kill switch;
-- metrics required to detect regression;
-- behavior when flag changes mid-session.
+Mix feature flag states, old and new clients, and a rollback after writes. Define a stop signal and check whether earlier readers can handle data already stored.
 
 ## 34. Analytics and experimentation
 
-Check:
-
-- event fires once vs multiple times;
-- semantics match across platforms;
-- failed actions are distinguishable from completed actions;
-- exposure event timing;
-- assignment stability;
-- experiment interaction;
-- privacy of event parameters;
-- analytics failure does not block product behavior.
+Compare attempted, completed and failed actions across platforms. Check duplicate events, consent, experiment assignment and whether a retry can be counted as another conversion.
 
 ## 35. Testability
 
-A design that cannot be deterministically exercised is expensive to verify.
-
-Look for:
-
-- hidden clocks/randomness;
-- hard-coded external dependencies;
-- no way to force failure states;
-- background timing that cannot be controlled;
-- missing stable identifiers;
-- unobservable internal state required for diagnosis;
-- environment-only behavior with no test seam.
-
-Recommend test seams where they materially reduce risk.
+Find the clock, random choice, background job or external result that controls the outcome. Identify how a test could fix its value and observe the final state reliably.
 
 ## 36. Operations and maintenance
 
-Consider:
-
-- job replay;
-- queue backlog;
-- poison messages;
-- stuck work;
-- manual intervention;
-- config mistakes;
-- secret/key rotation;
-- backup/restore;
-- maintenance windows;
-- deploy while work is in flight.
+Follow a stalled queue, a repeatedly failing item and a replay after a configuration change. Check backlog visibility, credential rotation and a recovery path that preserves other work.
 
 ## 37. Content and moderation
 
-When users or models create content, consider:
-
-- empty/huge content;
-- unsafe or prohibited content handling;
-- reporting/blocking;
-- visibility changes;
-- deleted content in caches/previews;
-- moderation delay;
-- appeals/admin actions;
-- generated-content labeling when needed.
+Follow a reported, blocked, edited or deleted item through search results and shared views. Check whether moderation changes visibility everywhere and handles oversized or empty content.
 
 ## 38. Dependency and contract drift
 
-Check whether assumptions are encoded or merely hoped for.
-
-Probe:
-
-- enum additions;
-- optional field becomes missing;
-- response ordering changes;
-- unknown status codes;
-- webhook schema evolution;
-- SDK behavior differences;
-- version pinning and deprecation.
-
-## How to use this file
-
-Do not tell the user “I checked 38 lenses.”
-
-Instead:
-
-1. build the behavior model;
-2. activate the relevant lenses;
-3. report only findings that change design, tests, observability, or accepted risk;
-4. prioritize the small number that deserve human attention.
+Try a documented response with a missing optional field, a new enum value, reordered entries or a delayed callback. Which assumptions are guaranteed by the contract?

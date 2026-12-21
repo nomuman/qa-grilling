@@ -1,141 +1,33 @@
-# QA Design Report
+# QA review
 
-Use this template selectively. Remove sections that do not add value.
+Start with the failure that changes a decision or blocks release. Use only the sections you need. Keep a small review in prose.
 
-## Scope
+## Finding and acceptance check
 
-- Feature / change:
-- Artifacts reviewed:
-- Review depth:
-- Skill version / commit:
-- Host:
-- Activated domain packs:
-- Assumption IDs:
-- Main invariants:
+For each distinct risk, describe the trigger, who is affected, the observed or possible consequence and the evidence for it. Name the priority and finding type. Put the proposed rule and its observable test together.
 
-## Evidence coverage
-
-| Artifact / environment | Scope | Evidence strength | Verification class | Gap / blocker |
-|---|---|---|---|---|
-|  | reviewed / out of scope / unavailable | confirmed / supported / hypothesis | static/local / live-host/device/E2E / CI / release/production / blocked |  |
-
-Never upgrade one verification class into another. State what was not inspected.
-
-## Behavior model
-
-### Actors
-
-### States and transitions
-
-### Data / source of truth
-
-### Side effects
-
-### External dependencies
-
-## Risk summary
-
-| Priority | Finding | Type | Consequence | Evidence / trigger |
-|---|---|---|---|---|
-| P0/P1/P2/P3 |  | DEFECT / AMBIGUITY / MISSING_RULE / TEST_OBLIGATION / OBSERVABILITY_GAP / ACCEPTED_RISK |  |  |
-
-Keep this table short. Put detail below only for findings that need it.
-
-## Critical findings
-
-### [ID] Finding title
-
-- Priority:
-- Type:
-- Scenario:
-- Why it matters:
-- Current evidence:
-- Recommended change:
-- Verification:
-- Evidence strength:
-- Verification class:
+For example, if the server saved a post but the client missed the response, retry the same operation. The server should return the existing post and the timeline should contain one item. This is a proposed check until someone runs it.
 
 ## Decision ledger
 
-| ID | Decision | Reason | Affected areas | New risk / follow-up |
-|---|---|---|---|---|
-| D-001 |  |  |  |  |
-
-## Unresolved decisions
-
-List only decisions that still require human/product/design judgment.
-
-## Spec changes
-
-Write these as statements suitable for copying into the product/technical specification.
-
-- 
-
-## Acceptance criteria
-
-Prefer externally meaningful behavior.
-
-```text
-Given ...
-When ...
-Then ...
-```
-
-Do not force Given/When/Then if a concise invariant is clearer.
-
-## Test obligations
-
-Group by risk and behavior.
-
-### Must verify before release
-
-- 
-
-### Regression coverage
-
-- 
-
-### Exploratory / environment-dependent
-
-- 
-
-Avoid enumerating a combinatorial matrix unless the combinations truly carry distinct risk.
+Separate confirmed decisions from assumptions and unresolved choices. Give each an ID when several checks depend on it. Preserve open P0/P1 issues if the review stops.
 
 ## Traceability
 
-Use this for substantial reviews where implementation or release evidence must be auditable.
+For a larger change, use one row per distinct outcome. Link to the evidence instead of repeating it.
 
-| Finding ID | Decision / assumption | Spec change / acceptance criteria | Test obligation | Evidence / status |
+| Finding ID | Decision or assumption | Acceptance criterion | Test and status | Evidence |
 |---|---|---|---|---|
-| F-001 | D-001 / A-001 | AC-001 | T-001 | static/local / live-host/device/E2E / CI / release/production / blocked |
 
-## Observability requirements
+## Evidence coverage
 
-For important operations, consider:
+Record the host, skill version or commit and dirty state, depth, active domain packs and artifacts inspected. Use a short note for a single source.
 
-- stable operation / correlation ID;
-- state transition;
-- attempt / retry count;
-- structured failure reason;
-- dependency status;
-- whether side effect committed;
-- duration;
-- app/service version;
-- privacy-safe environment context.
-
-## Residual risks
-
-| Risk | Why accepted | Mitigation | Revisit trigger |
+| Artifact or environment | Verification class | What was observed | Gap or blocker |
 |---|---|---|---|
-|  |  |  |  |
 
-## Release notes / rollout checks
+Separate static/local, live-host/device/E2E, CI, release/production and blocked/unverified checks. A test plan alone is unverified.
 
-Only include when relevant:
+## Release and recovery
 
-- feature flag / rollout percentage;
-- rollback constraint;
-- monitoring metric;
-- alert threshold;
-- compatibility requirement;
-- manual recovery procedure.
+If a failure can escape testing, give its detection signal, a recovery or rollback condition and who is affected while it persists. Prefer a scoped operation ID and status over raw logs. Include accepted risk only if someone explicitly accepted it.
