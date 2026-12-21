@@ -1,5 +1,5 @@
 # Location and sensors
 
-Activate for location, motion, health, or hardware sensor data.
-
-Consider denied or revoked permission, approximate versus precise data, unavailable sensors, stale readings, low accuracy, background limits, rapid movement, indoor conditions, clock errors, battery impact, spoofed or synthetic readings when trust matters, retention, and data shown or shared after account changes.
+- Request a location with permission denied, reduced to approximate or revoked midway. Check what the app shows when the sensor is unavailable or a previous reading is stale.
+- Compare the age and accuracy of readings indoors, during rapid movement and after background suspension. Check clock errors and simulated readings when decisions depend on trust.
+- Follow battery usage, retention and sharing through sign-out. Check the next account's first view for a previous location.

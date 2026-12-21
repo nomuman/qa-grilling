@@ -1,5 +1,5 @@
 # Analytics and experiments
 
-Activate for product analytics, telemetry, assignments, and experiments.
-
-Consider exposure timing, assignment persistence, anonymous-to-authenticated identity, retry or navigation duplication, offline resend, experiment interaction, old and new event schemas, payload privacy, analytics outages that must not block product behavior, and metrics that distinguish failure from abandonment.
+- Assign a visitor to an experiment, sign in, go offline, then return. Check when exposure is counted and whether retries, navigation or overlapping experiments change the assignment.
+- Compare old and new event formats for a completed, abandoned and failed attempt. Confirm the recorded fields respect consent and omit user content.
+- Make collection unavailable. The product action must still finish and a later resend must preserve the event's meaning.

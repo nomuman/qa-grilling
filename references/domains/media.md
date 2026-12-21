@@ -1,5 +1,5 @@
 # Media
 
-Activate for camera, image, video, or audio capture and processing.
-
-Consider large files, codec and container differences, metadata orientation, corrupt or truncated files, duration and resolution extremes, decode and encode memory pressure, temporary storage, repeated compression, background interruption, upload resume, local source deletion, preview mismatch, audio route changes, permission changes, hardware contention, thermal and battery impact, metadata privacy, and partial server-side processing.
+- Compare preview and export for rotated, unusually short or large files across supported codecs and containers. Include sound after an audio route change, a truncated source and metadata that should stay private.
+- Interrupt compression or upload, then revoke permission or remove the source. Check which work can resume, which temporary files remain and whether a retry compresses the same file again.
+- Repeat on a constrained device with another media session active. Observe storage, memory, battery and heat. Distinguish transfer completion from successful server processing before displaying success.

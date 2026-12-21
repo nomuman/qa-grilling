@@ -33,15 +33,19 @@ def validate_frontmatter(errors: list[str]) -> None:
         return
 
     frontmatter = match.group(1)
-    required = (
-        "name: qa-grilling",
-        "description:",
-        "license: MIT",
-        "disable-model-invocation: true",
-    )
-    for value in required:
-        if value not in frontmatter:
-            fail(errors, f"SKILL.md frontmatter is missing: {value}")
+    for field, expected in (
+        ("name", "qa-grilling"),
+        ("description", None),
+        ("license", "MIT"),
+        ("disable-model-invocation", "true"),
+    ):
+        values = re.findall(rf"^{field}:[ \t]*(.*)$", frontmatter, re.MULTILINE)
+        if len(values) != 1:
+            fail(errors, f"SKILL.md must declare {field} exactly once in the frontmatter")
+        elif expected is not None and values[0].strip() != expected:
+            fail(errors, f"SKILL.md must set {field} to {expected}")
+        elif expected is None and not values[0].split("#", 1)[0].strip(" \t'\""):
+            fail(errors, "SKILL.md description must contain text")
 
     line_count = len(skill.splitlines())
     if line_count > 250:
@@ -50,7 +54,10 @@ def validate_frontmatter(errors: list[str]) -> None:
 
 def validate_invocation_policy(errors: list[str]) -> None:
     openai_yaml = read("agents/openai.yaml")
-    if not re.search(r"(?m)^policy:\n\s+allow_implicit_invocation: false\s*$", openai_yaml):
+    policies = re.findall(r"^policy:", openai_yaml, re.MULTILINE)
+    flags = re.findall(r"^ *allow_implicit_invocation:", openai_yaml, re.MULTILINE)
+    disabled = re.search(r"^policy:\n +allow_implicit_invocation: false *$", openai_yaml, re.MULTILINE)
+    if len(policies) != 1 or len(flags) != 1 or not disabled:
         fail(errors, "agents/openai.yaml must disable implicit invocation")
 
 

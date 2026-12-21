@@ -1,5 +1,5 @@
 # Search and indexing
 
-Activate for search, ranking, indexing, and derived read models.
-
-Consider indexing delay, deleted or private data remaining searchable, permission lag, stale results opening missing objects, pagination during index mutation, locale and tokenization, empty or huge queries, ranking regression, partial reindex, and disagreement between the index and source of truth.
+- Make a record private or delete it while it remains indexed. Check suggestions, snippets, opening an old result and the next page against current permissions.
+- Change the index between page requests and during a partial rebuild. Compare missing or duplicate results and how long they differ from the underlying records.
+- Compare empty, very long and multilingual queries. Verify word boundaries and the order of expected matches on a known set.
