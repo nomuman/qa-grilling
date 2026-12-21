@@ -12,11 +12,13 @@ The app compresses it, uploads it in the background and shows it in the timeline
 Focus on what happens if the connection drops before the reply reaches the app.
 ```
 
-The review lists decisions, acceptance criteria and tests for the team to implement. CI checks document structure and configuration. The [release candidate record](evals/results/v1.0.0-rc1.md) documents a priority error in the initial Codex run. The corrected case and Claude Code behavior still need live verification.
+For this example, retry with the same upload ID. If the server lost the request before saving, save the retry once. If the server saved the first request and lost the reply, return the existing post. Both tests should leave one post in the timeline. Starting a new post with the same file should issue a new ID.
+
+CI checks document structure and configuration. The [release candidate record](evals/results/v1.0.0-rc1.md) documents a priority error in the initial Codex run. The corrected case and Claude Code behavior still need live verification.
 
 ## Install
 
-Install a released version rather than tracking a moving `main` branch.
+The commands below install v1.0.0 in a new directory.
 
 ### Codex
 
