@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import re
 import shutil
 import tempfile
 import unittest
@@ -70,10 +71,32 @@ class ValidatorTest(unittest.TestCase):
         self.assertEqual(1, result)
         self.assertIn("orphaned resource", output)
 
+    def test_pair_of_unreachable_documents_is_rejected(self) -> None:
+        for name, other in (("first", "second"), ("second", "first")):
+            (self.root / "references" / f"{name}.md").write_text(f"[{other}]({other}.md)", encoding="utf-8")
+        result, output = self.run_validator()
+        self.assertEqual(1, result)
+        self.assertIn("references/first.md", output)
+        self.assertIn("references/second.md", output)
+
+    def test_missing_entry_file_reports_a_relative_path(self) -> None:
+        (self.root / "SKILL.md").unlink()
+        result, output = self.run_validator()
+        self.assertEqual(1, result)
+        self.assertIn("SKILL.md", output)
+        self.assertNotIn(str(self.root), output)
+
+    def test_reports_the_line_of_a_broken_link(self) -> None:
+        path = self.root / "references" / "domains" / "agent-skills.md"
+        path.write_text("# Example\n\n[missing](./missing.md)\n", encoding="utf-8")
+        result, output = self.run_validator()
+        self.assertEqual(1, result)
+        self.assertIn("references/domains/agent-skills.md:3", output)
+
     def test_unpinned_action_is_rejected(self) -> None:
         workflow = self.root / ".github" / "workflows" / "validate.yml"
         text = workflow.read_text(encoding="utf-8")
-        text = text.replace("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "actions/checkout@v7")
+        text = re.sub(r"actions/checkout@[0-9a-f]{40}", "actions/checkout@v7", text)
         workflow.write_text(text, encoding="utf-8")
         result, output = self.run_validator()
         self.assertEqual(1, result)

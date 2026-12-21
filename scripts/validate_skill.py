@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,8 +15,14 @@ def fail(errors: list[str], message: str) -> None:
     errors.append(message)
 
 
-def read(relative: str) -> str:
-    return (ROOT / relative).read_text(encoding="utf-8")
+def read(relative: str | Path) -> str:
+    path = ROOT / relative
+    if not path.resolve().is_relative_to(ROOT):
+        raise ValueError(f"file outside skill directory: {relative}")
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as error:
+        raise ValueError(f"cannot read {relative} ({type(error).__name__})") from error
 
 
 def validate_frontmatter(errors: list[str]) -> None:
@@ -63,24 +70,34 @@ def validate_safety_contract(errors: list[str]) -> None:
 
 
 def validate_links(errors: list[str]) -> set[Path]:
-    linked: set[Path] = set()
+    links: dict[Path, set[Path]] = {}
     pattern = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 
-    for markdown in ROOT.rglob("*.md"):
+    for markdown in sorted(ROOT.rglob("*.md")):
         if ".git" in markdown.parts:
             continue
-        text = markdown.read_text(encoding="utf-8")
-        for target in pattern.findall(text):
-            target = target.strip().split("#", 1)[0]
-            if not target or re.match(r"^(?:https?://|mailto:)", target):
-                continue
-            resolved = (markdown.parent / target).resolve()
-            linked.add(resolved)
-            if ROOT not in resolved.parents and resolved != ROOT:
-                fail(errors, f"link escapes skill directory: {markdown.relative_to(ROOT)} -> {target}")
-            elif not resolved.exists():
-                fail(errors, f"broken relative link: {markdown.relative_to(ROOT)} -> {target}")
+        relative = markdown.relative_to(ROOT)
+        links[markdown] = set()
+        for number, line in enumerate(read(relative).splitlines(), 1):
+            for target in pattern.findall(line):
+                target = target.strip().split("#", 1)[0]
+                if not target or re.match(r"^(?:https?://|mailto:)", target):
+                    continue
+                resolved = (markdown.parent / unquote(target)).resolve()
+                location = f"{relative}:{number}"
+                if not resolved.is_relative_to(ROOT):
+                    fail(errors, f"link escapes skill directory: {location}")
+                elif not resolved.exists():
+                    fail(errors, f"broken relative link: {location} -> {target}")
+                else:
+                    links[markdown].add(resolved)
 
+    linked = {ROOT / name for name in ("README.md", "README.ja.md", "README.en.md", "SKILL.md")}
+    pending = list(linked)
+    while pending:
+        for target in links.get(pending.pop(), set()) - linked:
+            linked.add(target)
+            pending.append(target)
     return linked
 
 
@@ -89,7 +106,7 @@ def validate_resource_routing(errors: list[str], linked: set[Path]) -> None:
     for directory in resource_roots:
         for resource in (ROOT / directory).rglob("*.md"):
             if resource.resolve() not in linked:
-                fail(errors, f"orphaned resource is not linked from another Markdown file: {resource.relative_to(ROOT)}")
+                fail(errors, f"orphaned resource is unreachable from a README or SKILL.md: {resource.relative_to(ROOT)}")
 
     skill = read("SKILL.md")
     if "references/domain-packs.md" in skill:
@@ -211,12 +228,11 @@ def validate_placeholders(errors: list[str]) -> None:
             continue
         if path.suffix not in {".md", ".yml", ".yaml"}:
             continue
-        if placeholder.search(path.read_text(encoding="utf-8")):
+        if placeholder.search(read(path.relative_to(ROOT))):
             fail(errors, f"unfinished placeholder found in {path.relative_to(ROOT)}")
 
 
-def main() -> int:
-    errors: list[str] = []
+def validate(errors: list[str]) -> None:
     validate_frontmatter(errors)
     validate_invocation_policy(errors)
     validate_safety_contract(errors)
@@ -229,6 +245,13 @@ def main() -> int:
     validate_workflow(errors)
     validate_placeholders(errors)
 
+
+def main() -> int:
+    errors: list[str] = []
+    try:
+        validate(errors)
+    except ValueError as error:
+        errors.append(str(error))
     if errors:
         for error in errors:
             print(f"ERROR: {error}")
