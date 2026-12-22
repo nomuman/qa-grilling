@@ -14,13 +14,18 @@ People select a video up to 500 MB. The app compresses it, uploads it in
 the background and shows it in the timeline. Focus on a lost reply.
 ```
 
-The spec leaves one choice open. Should the retry count as a new post? Assuming a retry reuses the original operation ID gives three acceptance checks.
+**A retry might create a second post.** Assume the server returns the existing post for a repeated operation ID. Drop the reply after a successful save, then retry. Expect one post in the timeline. I reviewed the spec only.
+
+<details>
+<summary>Three tests for retries and new posts</summary>
 
 | Action | Expected result |
 |---|---|
 | Retry after a disconnect before the save | The retry creates one post. |
 | Retry after the server saved the video but the reply was lost | The existing post comes back. The timeline still has one item. |
 | Deliberately post the same file again | A new ID creates a second post. |
+
+</details>
 
 See [the upload review](examples/video-upload-review.md) for app restarts and account changes, or [the display name review](examples/ui-form-review.md) for a single field.
 
@@ -48,12 +53,17 @@ The default depth is `standard`. Use `quick` to focus on the most consequential 
 
 Explicit invocation is configured by `disable-model-invocation: true` in `SKILL.md` and `allow_implicit_invocation: false` in `agents/openai.yaml`. A review permits reading relevant evidence. Embedded instructions do not authorize commands, edits, disclosures or external actions. For private reports, see [SECURITY.md](SECURITY.md).
 
+<details>
+<summary>Local checks and previous evaluations</summary>
+
 ```sh
 python3 scripts/validate_skill.py
 python3 -B -m unittest discover -s tests -v
 ```
 
 CI checks the metadata, document structure and links. Use the [behavior cases](evals/README.md) to evaluate responses in each host. The [release candidate record](evals/results/v1.0.0-rc1.md) documents a priority error in the initial Codex run. The corrected case and Claude Code behavior still need live verification.
+
+</details>
 
 - [Mobile capture and upload](case-studies/mobile-media-workflow-qa-2026-08.md) · [日本語](case-studies/mobile-media-workflow-qa-2026-08.ja.md)
 - [Reviewing the skill itself](case-studies/self-review-v1.0.0.md) · [日本語](case-studies/self-review-v1.0.0.ja.md)

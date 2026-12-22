@@ -6,7 +6,7 @@
 
 ## Example one-shot review
 
-**Retrying can create a second post.** The spec says when to show the post but leaves the retry rule open. The server may have saved the video even though the app still shows “Retry”.
+**Retrying can create a second post.** Both a failed save and a lost reply leave the app showing “Retry”.
 
 ```text
 Select → compress → queue → upload → server commits → app receives reply
@@ -15,7 +15,7 @@ Select → compress → queue → upload → server commits → app receives rep
                               └─ same retry UI ─┘
 ```
 
-**F1 · missing rule.** The person sees the same failure in both cases. A fresh ID on every retry would make a second commit possible. The API contract was unavailable, so this remains a design risk.
+**F1 · missing rule.** The spec leaves retry identity open. I could not check the API contract.
 
 **A1 · proposed behavior.** Issue an operation ID when the user starts posting. Persist it with the account and reuse it for retries, including after a restart. A new post gets a fresh ID even if the file is identical.
 
@@ -37,6 +37,6 @@ The account check matters on every lookup. A request from a different account mu
 
 In an interactive review, check existing retry and ownership rules first. If an unresolved choice could block posting after a restart, ask one question.
 
-> The app can restart after the server saves the video but before the reply arrives. I recommend looking up the original upload before retrying, which may add a short wait. Should the app resume that pending post automatically when the same account returns?
+> If the app restarts before a reply arrives, should it resume the post when the same account returns? I recommend looking up the existing upload first, even if it adds a short wait.
 
 If the product already specifies automatic recovery, test it. For a one-shot review, state the assumption and finish.
