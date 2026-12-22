@@ -116,6 +116,25 @@ class ValidatorTest(unittest.TestCase):
         self.assertEqual(1, result)
         self.assertIn("references/domains/agent-skills.md:3", output)
 
+    def test_a_fenced_example_does_not_create_links(self) -> None:
+        path = self.root / "references" / "domains" / "agent-skills.md"
+        path.write_text("````text\n[demo](demo.md)\n```\n````\n~~~\n![demo](demo.png)\n~~~\n", encoding="utf-8")
+        result, output = self.run_validator()
+        self.assertEqual(0, result, output)
+        (self.root / "references" / "domains" / "demo.md").write_text("# Example\n", encoding="utf-8")
+        result, output = self.run_validator()
+        self.assertEqual(1, result)
+        self.assertIn("orphaned resource", output)
+
+    def test_a_broken_image_reports_the_line_without_copying_the_target(self) -> None:
+        path = self.root / "references" / "domains" / "agent-skills.md"
+        path.write_text("```text\n[x](x)\n```\n![](private-draft.png)\n", encoding="utf-8")
+        result, output = self.run_validator()
+        self.assertEqual(1, result)
+        self.assertIn("references/domains/agent-skills.md:4", output)
+        self.assertNotIn("private-draft", output)
+        self.assertNotIn("agent-skills.md:2", output)
+
     def test_unpinned_action_is_rejected(self) -> None:
         workflow = self.root / ".github" / "workflows" / "validate.yml"
         text = workflow.read_text(encoding="utf-8")

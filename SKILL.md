@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # qa-grilling
 
-Start with a failure a user could encounter. Show the event, the consequence, and how to tell whether the system handled it. A review of a single rule can fit in one paragraph.
+Lead with what could go wrong and a check that would catch it. If the rule is clear, give the boundary check directly.
 
 ## Scope and authority
 
@@ -76,8 +76,10 @@ Use [the question guide](references/grilling-protocol.md) for unresolved high-ri
 
 ## Return the result
 
-Lead with the highest-impact finding. Give a concrete acceptance check next to each proposed change. For an already clear rule, a single test with the expected result may suffice. If nothing material surfaced, say what you checked and what remains unverified. Never pad the answer with empty sections or a checklist of everything considered.
+For a single rule, answer in a short paragraph. State the assumption if needed, the test and the limit of the evidence. Skip headings, finding IDs and the closing recap. If no material issue surfaced, say what you checked and what remains unverified.
 
-For larger reviews use the [report template](templates/qa-design-report.md). Use stable IDs to connect findings, decisions, requirements, tests and evidence. Keep assumptions distinct from answers. Include privacy-safe diagnostics and rollback conditions where applicable.
+> Assuming a flag counts as one character, 29 letters and 🇯🇵 should save. Add one letter and the form should reject the edit, keeping the previous name. Only the spec was available.
 
-Keep a short evidence note with the review depth, host, activated domain packs, artifacts, assumption IDs and skill version or commit when known. Mark a dirty tree explicitly. Keep static/local, live-host/device/E2E, CI, release/production and blocked/unverified evidence separate. Do not claim a check ran based on a proposed test.
+For larger reviews put the most consequential finding first, with its acceptance check. Use the [report template](templates/qa-design-report.md) when several decisions need tracking. Use stable IDs to connect findings, decisions, requirements, tests and evidence. Keep assumptions distinct from answers. Include privacy-safe diagnostics and rollback conditions where applicable.
+
+For a formal report, include the review depth, host, activated domain packs, artifacts, assumption IDs and skill version or commit when known. Mark a dirty tree explicitly. Keep static/local, live-host/device/E2E, CI, release/production and blocked/unverified evidence separate. Do not claim a check ran based on a proposed test.

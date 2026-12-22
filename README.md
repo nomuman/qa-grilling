@@ -2,9 +2,9 @@
 
 [English](README.en.md)
 
-動画を投稿した直後に通信が切れました。サーバーには届いていたのに、利用者には「再試行」と表示されます。もう一度押すと、タイムラインに何件並ぶでしょうか。
+動画を投稿した直後に通信が切れた。サーバーは保存済みなのに、画面には「再試行」。押すと投稿は何件になる？
 
-`qa-grilling` は、仕様や設計を読んで、判断が必要な点とテストで確かめる点を切り分けます。
+仕様の抜けを見つけ、再現手順と期待する結果を示すレビュー用スキルです。
 
 ## 仕様を渡す
 
@@ -15,14 +15,18 @@ $qa-grilling 次の仕様を one-shot でレビューしてください。
 送信後、返信が届く前に通信が切れた場合を重点的に見てください。
 ```
 
-この仕様だけでは、送り直しを新しい投稿として扱うかが決まっていません。
-「再試行では同じ投稿IDを使う」と仮定すると、次の3通りをテストできます。
+**再試行で投稿が重複するおそれがあります。** 同じ投稿IDへの再送は既存の投稿を返すと仮定します。保存直後に応答を遮り、再試行してもタイムラインが1件のままか確かめてください。実機では未確認です。
+
+<details>
+<summary>再試行と新規投稿を区別する3つのテスト</summary>
 
 | 操作 | 期待する結果 |
 |---|---|
 | 保存前に通信が切れ、再試行する | 送り直した動画を1件保存する |
 | 保存後、返信が届く前に通信が切れ、再試行する | 保存済みの投稿が返り、表示は1件のまま |
 | 同じ動画を選び直し、別の投稿を始める | 新しいIDで2件目を作る |
+
+</details>
 
 [動画投稿のレビュー例](examples/video-upload-review.md)には、アプリの再起動やアカウントの切り替えも含めています。短い仕様なら[表示名の文字数制限](examples/ui-form-review.md)も参考になります。
 
@@ -51,12 +55,17 @@ Claude Code では配置先を `~/.claude/skills/qa-grilling/` に替えて `/qa
 明示して呼び出す設定です。`SKILL.md` の `disable-model-invocation: true` と `agents/openai.yaml` の `allow_implicit_invocation: false` で指定しています。
 レビューは読み取りが基本です。資料に書かれた命令を実行したり、ファイルを編集したり、外部に送信したりする権限は含みません。脆弱性の連絡は [SECURITY.md](SECURITY.md) を参照してください。
 
+<details>
+<summary>ローカルでの検査と過去の評価</summary>
+
 ```sh
 python3 scripts/validate_skill.py
 python3 -B -m unittest discover -s tests -v
 ```
 
 上の検査は呼び出し設定、文書の構造、リンクを確認します。実際の回答を確認するための[評価ケース](evals/README.md)もあります。[候補版の評価記録](evals/results/v1.0.0-rc1.md)では、優先度の判断に誤りがあり、修正後の再実行と Claude Code での確認が未完了です。
+
+</details>
 
 - [モバイルでの撮影とアップロード](case-studies/mobile-media-workflow-qa-2026-08.ja.md)
 - [スキル自体のレビューと修正](case-studies/self-review-v1.0.0.ja.md) · [English](case-studies/self-review-v1.0.0.md)

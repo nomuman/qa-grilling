@@ -78,14 +78,23 @@ def validate_safety_contract(errors: list[str]) -> None:
 
 def validate_links(errors: list[str]) -> set[Path]:
     links: dict[Path, set[Path]] = {}
-    pattern = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+    pattern = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 
     for markdown in sorted(ROOT.rglob("*.md")):
         if ".git" in markdown.parts:
             continue
         relative = markdown.relative_to(ROOT)
         links[markdown] = set()
+        fence = ""
         for number, line in enumerate(read(relative).splitlines(), 1):
+            marker = re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
+            if fence:
+                if marker and marker[1].startswith(fence) and not marker[2].strip():
+                    fence = ""
+                continue
+            if marker:
+                fence = marker[1]
+                continue
             for target in pattern.findall(line):
                 target = target.strip().split("#", 1)[0]
                 if not target or re.match(r"^(?:https?://|mailto:)", target):
@@ -95,7 +104,7 @@ def validate_links(errors: list[str]) -> set[Path]:
                 if not resolved.is_relative_to(ROOT):
                     fail(errors, f"link escapes skill directory: {location}")
                 elif not resolved.exists():
-                    fail(errors, f"broken relative link: {location} -> {target}")
+                    fail(errors, f"broken relative link: {location}")
                 else:
                     links[markdown].add(resolved)
 
