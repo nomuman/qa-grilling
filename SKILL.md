@@ -34,6 +34,12 @@ Read the requested artifact first. Look up a missing rule in relevant contracts,
 2. Find where the system commits the change and where the user learns about it. Try a plausible interruption between those events. Trace a retry, cancellation, stale result or ownership change when reachable.
 3. Compare the resulting records, permissions and visible state with the expected outcome. Follow any effect that survives recovery. Merge findings that need the same decision and test.
 
+### Try to fool the acceptance check
+
+Construct two histories that look identical under the proposed check. For one-create-per-intent, let a faulty retry delete the saved post and insert a replacement. The count still passes. Find one observation that would separate the histories, such as a stable record ID. Also check a deliberate repeat so deduplication cannot swallow a second intent.
+
+For this contract, the optional [offline probe](scripts/retry_probe.py) compares six snapshots across two fresh test runs. Use only synthetic aliases from authorized tests. Recommend an end-to-end check tying persisted identity to what the same user sees, including after restart. Passing snapshots alone cannot establish device behavior or exclude transient effects. For other contracts, adapt the two histories to the user's rule.
+
 ### Domain references
 
 Do not load unrelated domain packs.
