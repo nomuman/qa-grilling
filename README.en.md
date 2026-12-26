@@ -6,6 +6,17 @@ The server saves a video, the connection drops, and the app shows **Retry**. Wha
 
 `qa-grilling` reviews a spec, design or implementation and separates product decisions from behavior you can already test.
 
+## Could a broken retry pass your test?
+
+A retry deletes the first post and inserts another. The count still looks right. Try the two paths to the same Retry screen from the root of the main branch.
+
+```sh
+python3 scripts/retry_probe.py
+echo '{"before_save":[[],["X"]],"lost_reply":[["A"],["A"],["A"],["B","A"]]}' | python3 scripts/retry_probe.py --check
+```
+
+The first command reveals a synthetic failure. The second passes. To test your own create-once-per-intent rule, start each run with an empty fixture. Record all persisted IDs after each printed event using consistent synthetic aliases. Keep actual IDs and content out of the input. The first run has two snapshots, the second has four. Exit codes are 0 for a match, 1 for the first mismatch and 2 for invalid input. Verify the UI, transient duplicates and ownership separately.
+
 ## Try a one-shot review
 
 ```text
