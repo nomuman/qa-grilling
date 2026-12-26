@@ -80,3 +80,13 @@ class RetryProbeTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("lost_reply[2]", result.stdout)
         self.assertEqual(self.probe(dict(self.good, opened=[])).returncode, 2)
+
+    def test_find_first_failure_in_time_order_with_storage_before_opening(self):
+        self.good["before_save"][1] = ["X"]
+        self.good["lost_reply"][-1] = ["A"]
+        result = self.check_opened(["A", "A", "A", "A"])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("before_save[1]", result.stdout)
+        result = self.check_opened(["X", "A", "A", "A"])
+        self.assertIn("lost_reply[3]", result.stdout)
+        self.assertIn("Expected 2 records", result.stdout)

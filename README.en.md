@@ -23,7 +23,7 @@ The first command reveals a synthetic failure. The second passes. To test your o
 echo '{"before_save":[[],["X"]],"lost_reply":[["A"],["A"],["A"],["B","A"]],"opened":["X","A","A","A"]}' | python3 scripts/retry_probe.py --check-opened
 ```
 
-In order, record the post opened after the first run’s retry, the second run’s retry, the restart replay and the intentional new post. The example opens old A on the last step. Change the final `"A"` to `"B"` and try again. Use the same aliases as the records. Use `null` if nothing opened. Withhold judgment for unobserved steps.
+In order, record the post opened after the first run’s retry, the second run’s retry, the restart replay and the intentional new post. The example opens old A on the last step. Change the final `"A"` to `"B"` and try again. Use the same aliases as the records. Use `null` if nothing opened. Withhold judgment for unobserved steps. The probe checks storage then navigation at each step and stops at the earliest mismatch.
 
 ## Try a one-shot review
 

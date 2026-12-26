@@ -44,7 +44,8 @@ def valid_trace(data):
     return True
 
 
-def first_mismatch(data):
+def first_mismatch(data, opened=None):
+    targets = iter(opened) if opened is not None else None
     for key, steps in CASES.items():
         for index, (event, expected) in enumerate(steps):
             ids = data[key][index]
@@ -55,19 +56,13 @@ def first_mismatch(data):
                 return f"{label} Repeated identity in a single snapshot."
             if key == "lost_reply" and index and data[key][0][0] not in ids:
                 return f"{label} Count matches but the original identity disappeared."
-    return None
-
-
-def opened_mismatch(trace, opened):
-    # Each completed action should open the post tied to that intent.
-    original = trace["lost_reply"][0][0]
-    second = next(alias for alias in trace["lost_reply"][3] if alias != original)
-    steps = ("before_save[1]", "lost_reply[1]", "lost_reply[2]", "lost_reply[3]")
-    expected = (trace["before_save"][1][0], original, original, second)
-    for step, target, seen in zip(steps, expected, opened):
-        if target != seen:
-            reason = "Nothing opened." if seen is None else "Opened a different post."
-            return f"{step} {reason}"
+            if targets is not None and index:
+                # The deliberate second create must open the new post, regardless of list order.
+                expected_id = ids[0] if expected == 1 else next(i for i in ids if i != data[key][0][0])
+                seen = next(targets)
+                if expected_id != seen:
+                    reason = "Nothing opened." if seen is None else "Opened a different post."
+                    return f"{label} {reason}"
     return None
 
 
@@ -91,9 +86,7 @@ def main():
                 raise ValueError
         except (ValueError, RecursionError, OSError):
             parser.exit(2, "Incomplete or invalid trace. Provide both runs with 2 and 4 alias lists.\n")
-        problem = first_mismatch(trace)
-        if not problem and args.check_opened:
-            problem = opened_mismatch(trace, opened)
+        problem = first_mismatch(trace, opened if args.check_opened else None)
         if problem:
             print("Mismatch.", problem)
             return 1
