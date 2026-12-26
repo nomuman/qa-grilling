@@ -79,6 +79,8 @@ def validate_safety_contract(errors: list[str]) -> None:
 def validate_links(errors: list[str]) -> set[Path]:
     links: dict[Path, set[Path]] = {}
     pattern = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+    # Inline code ends at a run of exactly as many backticks as opened it.
+    code = re.compile(r"(?<![\\`])(`+)(?!`).*?(?<!`)\1(?!`)")
 
     for markdown in sorted(ROOT.rglob("*.md")):
         if ".git" in markdown.parts:
@@ -95,7 +97,7 @@ def validate_links(errors: list[str]) -> set[Path]:
             if marker:
                 fence = marker[1]
                 continue
-            for target in pattern.findall(line):
+            for target in pattern.findall(code.sub(" ", line)):
                 target = target.strip().split("#", 1)[0]
                 if not target or re.match(r"^(?:https?://|mailto:)", target):
                     continue

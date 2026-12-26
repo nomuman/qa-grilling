@@ -135,6 +135,31 @@ class ValidatorTest(unittest.TestCase):
         self.assertNotIn("private-draft", output)
         self.assertNotIn("agent-skills.md:2", output)
 
+    def test_inline_examples_do_not_count_as_links_to_resources(self) -> None:
+        folder = self.root / "references" / "domains"
+        path = folder / "agent-skills.md"
+        path.write_text(
+            "Use `[title](example.md)` or ``[a `label`](example.md)``.\n"
+            "Try `![demo](image.png)` beside [`real`](real.md).\n", encoding="utf-8")
+        result, output = self.run_validator()
+        self.assertEqual(1, result)
+        self.assertNotIn("agent-skills.md:1", output)
+        self.assertEqual(output.count("agent-skills.md:2"), 1)
+        (folder / "real.md").write_text("# Real\n", encoding="utf-8")
+        result, output = self.run_validator()
+        self.assertEqual(0, result, output)
+        (folder / "example.md").write_text("# Only mentioned in code\n", encoding="utf-8")
+        result, output = self.run_validator()
+        self.assertEqual(1, result)
+        self.assertIn("orphaned resource", output)
+
+    def test_unmatched_backticks_do_not_hide_real_links(self) -> None:
+        path = self.root / "references" / "domains" / "agent-skills.md"
+        path.write_text("A stray `` before [missing](missing.md) and `text`.\n", encoding="utf-8")
+        result, output = self.run_validator()
+        self.assertEqual(1, result)
+        self.assertIn("agent-skills.md:1", output)
+
     def test_unpinned_action_is_rejected(self) -> None:
         workflow = self.root / ".github" / "workflows" / "validate.yml"
         text = workflow.read_text(encoding="utf-8")
