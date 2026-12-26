@@ -78,10 +78,19 @@ def validate_safety_contract(errors: list[str]) -> None:
 
 
 def prose_blocks(text: str) -> Iterator[tuple[int, str]]:
-    """Keep soft line breaks, but never pair backticks across separate blocks."""
+    """Keep soft breaks within prose and split at common Markdown block boundaries."""
     lines: list[str] = []
     fence = ""
+    quote_depth = 0
     for number, line in enumerate([*text.splitlines(), ""], 1):
+        depth = 0
+        while prefix := re.match(r" {0,3}>[ \t]?", line):
+            depth += 1
+            line = line[prefix.end():]
+        if fence and depth < quote_depth:
+            fence = ""
+        starts_quote = depth > quote_depth
+        quote_depth = depth
         marker = re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
         if fence:
             if marker and marker[1].startswith(fence) and not marker[2].strip():
@@ -89,9 +98,12 @@ def prose_blocks(text: str) -> Iterator[tuple[int, str]]:
             continue
         heading = re.match(r" {0,3}#{1,6}(?:\s|$)", line)
         item = re.match(r" {0,3}(?:[-+*]|\d{1,9}[.)])\s", line)
-        if lines and (marker or not line.strip() or heading or item):
+        divider = re.fullmatch(r" {0,3}(?:=+|-+|([*_-])(?:[ \t]*\1){2,})[ \t]*", line)
+        if lines and (starts_quote or divider or marker or not line.strip() or heading or item):
             yield number - len(lines), "\n".join(lines)
             lines.clear()
+        if divider:
+            continue
         if marker:
             fence = marker[1]
         elif heading:

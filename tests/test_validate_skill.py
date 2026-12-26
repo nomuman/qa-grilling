@@ -199,6 +199,17 @@ class ValidatorTest(unittest.TestCase):
         text = "Use `foo\nbar` [missing](missing.md) `baz`."
         self.assertEqual(list(VALIDATOR.markdown_links(text)), [(2, "missing.md")])
 
+    def test_code_spans_cannot_cross_into_quotes_or_past_underlined_headings(self) -> None:
+        for boundary in ["> ", "---\n", "===\n", "* * *\n"]:
+            with self.subTest(boundary=boundary):
+                text = "Use `foo\n" + boundary + "[real](missing.md) `bar`."
+                line = 2 + boundary.count("\n")
+                self.assertEqual(list(VALIDATOR.markdown_links(text)), [(line, "missing.md")])
+
+    def test_multiline_code_inside_one_quote_stays_together(self) -> None:
+        text = "> Use `foo\n> [example](sample.md)` [real](missing.md) `bar`."
+        self.assertEqual(list(VALIDATOR.markdown_links(text)), [(2, "missing.md")])
+
     def test_escaped_backticks_and_code_inside_link_labels(self) -> None:
         text = (
             r"\\`[example](ignored.md)` [real](one.md)" "\n"
