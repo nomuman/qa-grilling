@@ -51,3 +51,32 @@ class RetryProbeTest(unittest.TestCase):
                     dict(self.good, before_save=[[], [None]]), dict(self.good, before_save=[[], [" "]]),
                     '{"before_save":[[],["A"]],"before_save":[[],["B"]],"lost_reply":[["A"],["A"],["A"],["A","B"]]}']:
             self.assertEqual(self.probe(bad).returncode, 2)
+
+    def check_opened(self, opened):
+        result = run([sys.executable, "-S", PROBE, "--check-opened"], text=True,
+                     input=json.dumps(dict(self.good, opened=opened)), capture_output=True, timeout=5)
+        self.assertNotIn("private", result.stdout + result.stderr)
+        self.assertNotIn("Traceback", result.stdout + result.stderr)
+        return result
+
+    def test_same_six_snapshots_can_open_the_wrong_post(self):
+        self.good["before_save"][1] = ["X"]
+        self.assertEqual(self.probe(self.good).returncode, 0)
+        expected = ["X", "A", "A", "B"]
+        for i, step in enumerate(["before_save[1]", "lost_reply[1]", "lost_reply[2]", "lost_reply[3]"]):
+            wrong = expected[:]
+            wrong[i] = "A" if i == 3 else "private"
+            result = self.check_opened(wrong)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(step, result.stdout)
+        for final in [["A", "B"], ["B", "A"]]:
+            self.good["lost_reply"][-1] = final
+            self.assertEqual(self.check_opened(expected).returncode, 0)
+
+    def test_missing_evidence_is_different_from_nothing_opening(self):
+        for bad in [[], "private", ["A"] * 3, ["A"] * 5, ["A", {}, "A", "B"], ["A", "", "A", "B"]]:
+            self.assertEqual(self.check_opened(bad).returncode, 2)
+        result = self.check_opened(["A", "A", None, "B"])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("lost_reply[2]", result.stdout)
+        self.assertEqual(self.probe(dict(self.good, opened=[])).returncode, 2)

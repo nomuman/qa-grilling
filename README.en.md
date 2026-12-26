@@ -17,6 +17,14 @@ echo '{"before_save":[[],["X"]],"lost_reply":[["A"],["A"],["A"],["B","A"]]}' | p
 
 The first command reveals a synthetic failure. The second passes. To test your own create-once-per-intent rule, start each run with an empty fixture. Record all persisted IDs after each printed event using consistent synthetic aliases. Keep actual IDs and content out of the input. The first run has two snapshots, the second has four. Exit codes are 0 for a match, 1 for the first mismatch and 2 for invalid input. Verify the UI, transient duplicates and ownership separately.
 
+**The records match. Which post opens?** For products that open a post after success, check what actually opened after each completed action.
+
+```sh
+echo '{"before_save":[[],["X"]],"lost_reply":[["A"],["A"],["A"],["B","A"]],"opened":["X","A","A","A"]}' | python3 scripts/retry_probe.py --check-opened
+```
+
+In order, record the post opened after the first run’s retry, the second run’s retry, the restart replay and the intentional new post. The example opens old A on the last step. Change the final `"A"` to `"B"` and try again. Use the same aliases as the records. Use `null` if nothing opened. Withhold judgment for unobserved steps.
+
 ## Try a one-shot review
 
 ```text
