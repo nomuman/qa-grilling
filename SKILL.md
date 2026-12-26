@@ -38,7 +38,7 @@ Read the requested artifact first. Look up a missing rule in relevant contracts,
 
 Construct two histories that look identical under the proposed check. For one-create-per-intent, let a faulty retry delete the saved post and insert a replacement. The count still passes. Find one observation that would separate the histories, such as a stable record ID. Also check a deliberate repeat so deduplication cannot swallow a second intent.
 
-For this contract, the optional [offline probe](scripts/retry_probe.py) compares six snapshots across two fresh test runs. Use only synthetic aliases from authorized tests. Recommend an end-to-end check tying persisted identity to what the same user sees, including after restart. Passing snapshots alone cannot establish device behavior or exclude transient effects. For other contracts, adapt the two histories to the user's rule.
+For this contract, the optional [offline probe](scripts/retry_probe.py) compares six snapshots across two fresh test runs. Use only synthetic aliases from authorized tests. Recommend an end-to-end check tying persisted identity to what the same user sees, including after restart. If each success opens a post, use `--check-opened` to compare observed targets across the two retries, restart replay and deliberate create. Passing snapshots alone cannot establish device behavior or exclude transient effects. For other contracts, adapt the two histories to the user's rule.
 
 ### Domain references
 

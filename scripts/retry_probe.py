@@ -25,6 +25,10 @@ def unique_keys(pairs):
     return data
 
 
+def is_alias(value):
+    return isinstance(value, str) and bool(value) and value.strip() == value
+
+
 def valid_trace(data):
     if not isinstance(data, dict) or data.keys() != CASES.keys():
         return False
@@ -34,13 +38,14 @@ def valid_trace(data):
             return False
         for snapshot in trace:
             if not isinstance(snapshot, list) or not all(
-                isinstance(alias, str) and alias and alias.strip() == alias for alias in snapshot
+                is_alias(alias) for alias in snapshot
             ):
                 return False
     return True
 
 
-def first_mismatch(data):
+def first_mismatch(data, opened=None):
+    targets = iter(opened) if opened is not None else None
     for key, steps in CASES.items():
         for index, (event, expected) in enumerate(steps):
             ids = data[key][index]
@@ -51,24 +56,44 @@ def first_mismatch(data):
                 return f"{label} Repeated identity in a single snapshot."
             if key == "lost_reply" and index and data[key][0][0] not in ids:
                 return f"{label} Count matches but the original identity disappeared."
+            if targets is not None and index:
+                # The deliberate second create must open the new post, regardless of list order.
+                expected_id = ids[0] if expected == 1 else next(i for i in ids if i != data[key][0][0])
+                seen = next(targets)
+                if expected_id != seen:
+                    reason = "Nothing opened." if seen is None else "Opened a different post."
+                    return f"{label} {reason}"
     return None
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="check JSON snapshots from standard input")
-    if parser.parse_args().check:
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--check", action="store_true", help="check JSON snapshots from standard input")
+    modes.add_argument("--check-opened", action="store_true",
+                       help="also check the post opened after each of the four successful actions")
+    args = parser.parse_args()
+    if args.check or args.check_opened:
         try:
             trace = json.load(sys.stdin, object_pairs_hook=unique_keys)
+            if args.check_opened:
+                opened = trace.pop("opened", None) if isinstance(trace, dict) else None
+                if not isinstance(opened, list) or len(opened) != 4 or not all(
+                    alias is None or is_alias(alias) for alias in opened
+                ):
+                    parser.exit(2, "Provide four opened aliases. Use null when nothing opened.\n")
             if not valid_trace(trace):
                 raise ValueError
         except (ValueError, RecursionError, OSError):
             parser.exit(2, "Incomplete or invalid trace. Provide both runs with 2 and 4 alias lists.\n")
-        problem = first_mismatch(trace)
+        problem = first_mismatch(trace, opened if args.check_opened else None)
         if problem:
             print("Mismatch.", problem)
             return 1
-        print("Six snapshots match. Check the UI and ownership separately.")
+        if args.check_opened:
+            print("Six snapshots and four opened posts match. Verify ownership separately.")
+        else:
+            print("Six snapshots match. Check the UI and ownership separately.")
         return 0
 
     print("Two runs. Reset to an empty fixture before each. Observe persisted record IDs.")
