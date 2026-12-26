@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -76,37 +77,79 @@ def validate_safety_contract(errors: list[str]) -> None:
             fail(errors, f"SKILL.md safety or mode contract is missing: {phrase}")
 
 
+def prose_blocks(text: str) -> Iterator[tuple[int, str]]:
+    """Keep soft breaks within prose and split at common Markdown block boundaries."""
+    lines: list[str] = []
+    fence = ""
+    quote_depth = 0
+    for number, line in enumerate([*text.splitlines(), ""], 1):
+        depth = 0
+        while prefix := re.match(r" {0,3}>[ \t]?", line):
+            depth += 1
+            line = line[prefix.end():]
+        if fence and depth < quote_depth:
+            fence = ""
+        starts_quote = depth > quote_depth
+        quote_depth = depth
+        marker = re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
+        if fence:
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
+                fence = ""
+            continue
+        heading = re.match(r" {0,3}#{1,6}(?:\s|$)", line)
+        item = re.match(r" {0,3}(?:[-+*]|\d{1,9}[.)])\s", line)
+        divider = re.fullmatch(r" {0,3}(?:=+|-+|([*_-])(?:[ \t]*\1){2,})[ \t]*", line)
+        if lines and (starts_quote or divider or marker or not line.strip() or heading or item):
+            yield number - len(lines), "\n".join(lines)
+            lines.clear()
+        if divider:
+            continue
+        if marker:
+            fence = marker[1]
+        elif heading:
+            yield number, line
+        elif line.strip():
+            lines.append(line)
+
+
+def markdown_links(text: str) -> Iterator[tuple[int, str]]:
+    # Consume escapes in pairs. Code spans need an exact closing run. A link
+    # destination is consumed with its closing bracket, before any ticks in it.
+    tokens = re.compile(
+        r"\\[\\`\[\]]|(?P<ticks>`+)(?!`).*?(?<!`)(?P=ticks)(?!`)|`+"
+        r"|\[|\](?:\((?P<target>[^)\n]+)\))?",
+        re.DOTALL,
+    )
+    for first, block in prose_blocks(text):
+        label = None
+        for token in tokens.finditer(block):
+            if token[0] == "[":
+                label = token.start()
+            elif token[0].startswith("]"):
+                if label is not None and token["target"]:
+                    yield first + block.count("\n", 0, label), token["target"]
+                label = None
+
+
 def validate_links(errors: list[str]) -> set[Path]:
     links: dict[Path, set[Path]] = {}
-    pattern = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
-
     for markdown in sorted(ROOT.rglob("*.md")):
         if ".git" in markdown.parts:
             continue
         relative = markdown.relative_to(ROOT)
         links[markdown] = set()
-        fence = ""
-        for number, line in enumerate(read(relative).splitlines(), 1):
-            marker = re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
-            if fence:
-                if marker and marker[1].startswith(fence) and not marker[2].strip():
-                    fence = ""
+        for number, target in markdown_links(read(relative)):
+            target = target.strip().split("#", 1)[0]
+            if not target or re.match(r"^(?:https?://|mailto:)", target):
                 continue
-            if marker:
-                fence = marker[1]
-                continue
-            for target in pattern.findall(line):
-                target = target.strip().split("#", 1)[0]
-                if not target or re.match(r"^(?:https?://|mailto:)", target):
-                    continue
-                resolved = (markdown.parent / unquote(target)).resolve()
-                location = f"{relative}:{number}"
-                if not resolved.is_relative_to(ROOT):
-                    fail(errors, f"link escapes skill directory: {location}")
-                elif not resolved.exists():
-                    fail(errors, f"broken relative link: {location}")
-                else:
-                    links[markdown].add(resolved)
+            resolved = (markdown.parent / unquote(target)).resolve()
+            location = f"{relative}:{number}"
+            if not resolved.is_relative_to(ROOT):
+                fail(errors, f"link escapes skill directory: {location}")
+            elif not resolved.exists():
+                fail(errors, f"broken relative link: {location}")
+            else:
+                links[markdown].add(resolved)
 
     linked = {ROOT / name for name in ("README.md", "README.ja.md", "README.en.md", "SKILL.md")}
     pending = list(linked)
