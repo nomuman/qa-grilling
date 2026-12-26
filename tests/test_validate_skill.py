@@ -160,6 +160,53 @@ class ValidatorTest(unittest.TestCase):
         self.assertEqual(1, result)
         self.assertIn("agent-skills.md:1", output)
 
+    def test_link_destinations_keep_literal_backticks(self) -> None:
+        folder = self.root / "references" / "domains"
+        (folder / "agent-skills.md").write_text(
+            "[a](a`b`.md) and [`label`](one`tick.md) beside `[demo](missing.md)`.\n"
+            "![image](img`1`.png)\n", encoding="utf-8")
+        for name in ("a`b`.md", "one`tick.md", "img`1`.png"):
+            (folder / name).touch()
+        result, output = self.run_validator()
+        self.assertEqual(0, result, output)
+        (folder / "a`b`.md").unlink()
+        result, output = self.run_validator()
+        self.assertEqual(1, result)
+        self.assertEqual(output.splitlines(), ["ERROR: broken relative link: references/domains/agent-skills.md:1"])
+
+    def test_multiline_examples_preserve_real_links_and_line_numbers(self) -> None:
+        path = self.root / "references" / "domains" / "agent-skills.md"
+        path.write_text(
+            "[before](bad.md) then ``an example\n"
+            "[`label`](example.md) and ![image](example.png)\n"
+            "end`` beside [`real`](missing.md).\n"
+            "Try `another\n[example](demo.md)` then ![real](missing.png).\n", encoding="utf-8")
+        result, output = self.run_validator()
+        self.assertEqual(1, result)
+        self.assertEqual(re.findall(r"agent-skills\.md:(\d+)", output), ["1", "3", "5"])
+
+    def test_code_spans_stop_at_paragraph_and_fence_boundaries(self) -> None:
+        path = self.root / "references" / "domains" / "agent-skills.md"
+        path.write_text(
+            "Unclosed `\n\n[real](missing.md) `\n"
+            "~~~\n[example](example.md)\n~~~\n"
+            "[real](missing.md) `\n", encoding="utf-8")
+        result, output = self.run_validator()
+        self.assertEqual(1, result)
+        self.assertEqual(re.findall(r"agent-skills\.md:(\d+)", output), ["3", "7"])
+
+    def test_multiline_closer_does_not_hide_a_following_link(self) -> None:
+        text = "Use `foo\nbar` [missing](missing.md) `baz`."
+        self.assertEqual(list(VALIDATOR.markdown_links(text)), [(2, "missing.md")])
+
+    def test_escaped_backticks_and_code_inside_link_labels(self) -> None:
+        text = (
+            r"\\`[example](ignored.md)` [real](one.md)" "\n"
+            r"\`[real](two.md)\`" "\n"
+            r"[`[example](ignored.md)`](three.md)"
+        )
+        self.assertEqual(list(VALIDATOR.markdown_links(text)), [(1, "one.md"), (2, "two.md"), (3, "three.md")])
+
     def test_unpinned_action_is_rejected(self) -> None:
         workflow = self.root / ".github" / "workflows" / "validate.yml"
         text = workflow.read_text(encoding="utf-8")
